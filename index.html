@@ -4,6 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>IronLog — Gym & Diet Tracker</title>
+<meta name="theme-color" content="#0d1117">
+<meta name="description" content="Track workouts, diet, cardio and progress, with ranks and daily tasks.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
 <style>
 :root{--bg:#0d1117;--panel:#161b22;--panel2:#1f2630;--line:#2b333f;--text:#e6edf3;--muted:#8b949e;--accent:#ff6b35;--accent2:#ffb347;--good:#3fb950;--bad:#f85149;--blue:#58a6ff}
 *{box-sizing:border-box}
@@ -83,6 +89,12 @@ details{margin-top:8px}summary{cursor:pointer;color:var(--blue);font-size:14px}
 .rb .lbl{position:relative;flex:1;font-size:15px}.rb .lbl b{font-size:24px;font-variant-numeric:tabular-nums;margin-left:6px}
 .rb button{position:relative}
 .chip.on{border-color:var(--accent);background:#ff6b3522}
+textarea{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit;color:inherit;width:100%;resize:vertical}
+textarea:focus{outline:2px solid var(--accent);border-color:transparent}
+.achs{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.ach{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px;text-align:center;opacity:.5}
+.ach.got{opacity:1;border-color:var(--accent2);box-shadow:0 0 16px -8px var(--accent2)}
+.plate{display:inline-flex;align-items:center;justify-content:center;min-width:30px;padding:0 4px;border-radius:4px;color:#000;font-weight:800;font-size:12px}
 #toasts{position:fixed;bottom:84px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;z-index:50;align-items:center}
 .toast{background:var(--panel2);border:1px solid var(--line);border-left:4px solid var(--accent);padding:10px 16px;border-radius:10px;box-shadow:0 8px 24px #0008;animation:pop .25s}
 .toast.good{border-left-color:var(--good)}.toast.bad{border-left-color:var(--bad)}
@@ -120,7 +132,7 @@ function defaults() {
     profile: {name: '', cal: 2500, protein: 150, carbs: 300, fat: 70, water: 3000,
       sex: '', age: '', height: '', weight: '', activity: 'moderate', exp: 'beginner', days: 4, diet: 'nonveg', goal: '', cardioGoal: 30},
     workouts: [], meals: {}, water: {}, tasks: {}, xp: 0, xpLog: [],
-    bodyweight: [], customEx: [], customFoods: [], draft: null, templates: [], restSec: 90, restAuto: true, cardio: [], schedule: {}
+    bodyweight: [], customEx: [], customFoods: [], draft: null, templates: [], restSec: 90, restAuto: true, cardio: [], schedule: {}, measure: [], achievements: {}, lastExport: 0
   };
 }
 function load() {
@@ -221,6 +233,7 @@ function checkTasks() {
     T.bonus = true; addXP(50, 'All daily tasks complete');
     toast('🔥 All daily tasks done! +50 bonus XP', 'good', 4000);
   }
+  checkAchievements();
   save();
 }
 function toggleTask(id) {
@@ -546,7 +559,15 @@ function viewHome() {
       return `<div class="card"><h3>Cardio today <button class="btn sm ghost" onclick="go('cardio')">+ Log cardio</button></h3>
       <div class="row" style="justify-content:space-between"><span>${ct.min} / ${cg} min ${ct.min >= cg ? '✅' : ''}</span><span class="muted small">${fmt(ct.cal)} kcal${ct.km ? ` · ${r1(ct.km)} km` : ''}</span></div>${pbar(ct.min, cg, 'var(--good)', true)}
       <div class="muted small" style="margin-top:8px">🔥 ${cardioStreak()}-day cardio streak · ${ct.n} session${ct.n === 1 ? '' : 's'} today</div></div>`; })()}
-  </div>`;
+  </div>
+  ${S.workouts.length || S.cardio.length ? weekCard(true) : ''}
+  ${backupNag()}`;
+}
+function backupNag() {
+  const days = (Date.now() - (S.lastExport || 0)) / 864e5;
+  if (S.workouts.length + S.cardio.length < 3 || days <= 7) return '';
+  return `<div class="card tip" style="margin-top:14px"><div class="row" style="justify-content:space-between"><span>💾 <b>Back up your data.</b> <span class="small muted">It's only stored in this browser. ${S.lastExport ? `Last backup ${Math.floor(days)} days ago.` : 'You haven\'t made a backup yet.'}</span></span>
+    <button class="btn sm" onclick="exportData();render()">Download backup</button></div></div>`;
 }
 function addWater(ml) { const d = today(); S.water[d] = Math.max(0, (S.water[d] || 0) + ml); save(); checkTasks(); render(); }
 
@@ -561,7 +582,8 @@ function viewWorkout() {
       ${tr ? `<div class="tip" style="margin-top:0">📅 <b>Today's workout: ${esc(tr.name)}</b> <span class="muted small">· ${tr.exercises.length} exercises</span> <button class="btn sm" style="margin-left:8px" onclick="startTemplate('${tr.id}')">▶ Start it</button></div>`
         : Object.values(S.schedule).some(Boolean) ? '<div class="muted small" style="margin-bottom:8px">📅 Today is a rest day in your schedule. Recover well, or train anyway!</div>' : ''}
       <div class="row"><button class="btn" onclick="startWorkout()">▶ Start new workout</button>
-      ${S.workouts.length ? '<button class="btn ghost" onclick="startWorkout(true)">↻ Repeat last workout</button>' : ''}</div>
+      ${S.workouts.length ? '<button class="btn ghost" onclick="startWorkout(true)">↻ Repeat last workout</button>' : ''}
+      <button class="btn ghost" onclick="openTools()">🧮 Plate & 1RM calculator</button></div>
       <p class="muted small">Log your sets; when you finish I'll compare each lift with last time and detect personal records. +30 XP per workout, +20 XP per PR.</p></div>
     <div class="card" style="margin-bottom:14px"><h3>🛠️ Customize workouts <button class="btn sm" onclick="newRoutine()">+ Create workout</button></h3>
       <div class="muted small" style="margin-bottom:4px">MY WORKOUTS</div>
@@ -579,7 +601,7 @@ function viewWorkout() {
   }
   const D = S.draft;
   const editW = D.editId && S.workouts.find(w => w.id === D.editId);
-  return `<h2>${editW ? `✎ Editing workout <span class="muted small">from ${niceDate(editW.date)}</span>` : `Workout in progress <span class="muted small">started ${new Date(D.started).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})}</span>`}</h2>
+  return `<h2>${editW ? `✎ Editing workout <span class="muted small">from ${niceDate(editW.date)}</span>` : `Workout in progress <span id="wkElapsed" class="tag" style="font-size:14px;color:var(--accent2)">⏱ ${elapsedStr(D.started)}</span>`}</h2>
   ${editW ? '' : `<div class="card" style="margin-bottom:14px;padding:12px 16px"><div class="row"><b>⏱️ Rest timer</b>
     <div class="chips">${[60, 90, 120, 180].map(s => `<span class="chip ${S.restSec === s ? 'on' : ''}" onclick="S.restSec=${s};save();render()">${s < 120 ? s + 's' : s / 60 + ' min'}</span>`).join('')}</div>
     <button class="btn sm" onclick="startRest()">Start</button>
@@ -601,8 +623,11 @@ function viewWorkout() {
       <button class="btn sm ghost" onclick="addSet(${ei})">+ Add set</button></div>`; }).join('')}
   <div class="card" style="margin-bottom:14px"><div class="row"><input id="newEx" list="exlist" placeholder="Exercise name (e.g. Bench Press)" style="flex:1" onkeydown="if(event.key==='Enter')addEx()"><button class="btn ghost" onclick="addEx()">+ Add exercise</button></div>
     <div class="muted small" style="margin-top:6px">Leave kg at 0 for bodyweight moves (push-ups, pull-ups) — they're compared by reps.</div></div>
+  <div class="card" style="margin-bottom:14px"><label class="fld"><span>📝 Workout notes (optional)</span>
+    <textarea rows="2" oninput="S.draft.notes=this.value;save()" placeholder="How did it feel? Energy, sleep, any pain, gym was busy…">${esc(D.notes || '')}</textarea></label></div>
   <div class="row"><button class="btn" onclick="finishWorkout()">${editW ? '✔ Save changes' : '✔ Finish workout'}</button>
     <button class="btn ghost" onclick="saveTemplateFrom(S.draft.exercises)">💾 Save as template</button>
+    <button class="btn ghost" onclick="openTools()">🧮 Calculators</button>
     <button class="btn danger" onclick="if(confirm(S.draft.editId?'Cancel editing? Your changes will be lost.':'Discard this workout?')){S.draft=null;stopRest();save();render()}">${editW ? 'Cancel edit' : 'Discard'}</button></div>`;
 }
 function startWorkout(repeat) {
@@ -640,13 +665,14 @@ function finishWorkout() {
   stopRest();
   if (S.draft.editId) {
     const old = S.workouts.find(x => x.id === S.draft.editId);
-    if (old) old.exercises = exs;
+    if (old) { old.exercises = exs; old.notes = (S.draft.notes || '').trim(); }
     S.draft = null; recomputeAll(); save(); checkTasks(); render();
     toast('Workout updated', 'good'); if (old) showWorkout(old.id);
     return;
   }
   const ts = Date.now(), {results, prs, improve} = analyze(exs, ts);
-  const w = {id: uid(), date: today(), ts, exercises: exs, prs, improve};
+  const mins = Math.round((ts - S.draft.started) / 60000);
+  const w = {id: uid(), date: today(), ts, exercises: exs, prs, improve, duration: mins >= 1 && mins <= 300 ? mins : null, notes: (S.draft.notes || '').trim()};
   S.workouts.push(w); S.draft = null;
   addXP(30, 'Workout logged'); prs.forEach(n => addXP(20, 'PR: ' + n));
   save(); checkTasks(); render();
@@ -654,6 +680,8 @@ function finishWorkout() {
 }
 function resultsHtml(w, results, fresh) {
   return `<h2>${fresh ? 'Workout complete! 🎉' : 'Workout · ' + niceDate(w.date)}</h2>
+  ${w.duration ? `<div class="muted small" style="margin-bottom:8px">⏱ ${w.duration} min · ${results.reduce((a, r) => a + r.st.sets, 0)} sets</div>` : ''}
+  ${w.notes ? `<div class="res small">📝 ${esc(w.notes)}</div>` : ''}
   ${w.improve != null ? `<div class="res" style="text-align:center"><div class="big">${delta(w.improve + 100, 100)}</div><div class="muted">${w.improve >= 0 ? 'stronger' : 'weaker'} than last time on these lifts (average)</div></div>` : ''}
   ${results.map(r => `<div class="res"><div class="row" style="justify-content:space-between"><b>${esc(r.name)}</b>${r.pr ? '<span style="color:var(--accent2);font-weight:800">🏆 NEW PR</span>' : ''}</div>
     <div class="small muted">${r.st.sets} sets · ${fmt(r.st.reps)} reps${r.st.vol ? ' · ' + fmt(r.st.vol) + ' kg volume' : ''}</div>
@@ -688,7 +716,7 @@ function recomputeAll() { for (const w of S.workouts) { const a = analyze(w.exer
 function editWorkout(id) {
   if (S.draft) return toast('Finish or discard your current workout first', 'bad');
   const w = S.workouts.find(x => x.id === id); if (!w) return;
-  S.draft = {editId: id, started: w.ts, exercises: w.exercises.map(e => ({name: e.name, sets: e.sets.map(s => ({weight: s.weight || '', reps: s.reps}))}))};
+  S.draft = {editId: id, started: w.ts, notes: w.notes || '', exercises: w.exercises.map(e => ({name: e.name, sets: e.sets.map(s => ({weight: s.weight || '', reps: s.reps}))}))};
   save(); closeModal(); go('workout');
 }
 
@@ -812,7 +840,7 @@ function tplSave(start) {
     sets: e.sets.map(s => ({weight: s.weight === '' || s.weight == null ? '' : +s.weight, reps: +s.reps || ''}))}))};
   const i = S.templates.findIndex(t => t.id === tpl.id);
   if (i >= 0) S.templates[i] = tpl; else S.templates.unshift(tpl);
-  tplEdit = null; save(); toast(`"${name}" saved`, 'good');
+  tplEdit = null; save(); checkTasks(); toast(`"${name}" saved`, 'good');
   if (start) startTemplate(tpl.id); else render();
 }
 
@@ -984,7 +1012,8 @@ function viewDiet() {
   const foods = [...S.customFoods, ...FOODS];
   const byMeal = ['Breakfast', 'Lunch', 'Dinner', 'Snack'];
   return `<h2>Diet</h2>
-  <div class="row" style="margin-bottom:14px"><button class="btn sm ghost" onclick="shiftDiet(-1)">◀</button><input type="date" value="${d}" onchange="dietDate=this.value||today();render()"><button class="btn sm ghost" onclick="shiftDiet(1)">▶</button>${d !== today() ? '<button class="btn sm ghost" onclick="dietDate=today();render()">Today</button>' : ''}</div>
+  <div class="row" style="margin-bottom:14px"><button class="btn sm ghost" onclick="shiftDiet(-1)">◀</button><input type="date" value="${d}" onchange="dietDate=this.value||today();render()"><button class="btn sm ghost" onclick="shiftDiet(1)">▶</button>${d !== today() ? '<button class="btn sm ghost" onclick="dietDate=today();render()">Today</button>' : ''}
+    <button class="btn sm ghost" style="margin-left:auto" onclick="copyPrevDay()">⧉ Copy previous day's food</button></div>
   <div class="grid">
     <div class="card"><h3>Totals</h3>
       ${[['Calories', tot.cal, P.cal, '', 'var(--accent)'], ['Protein', tot.p, P.protein, 'g', 'var(--good)'], ['Carbs', tot.c, P.carbs, 'g', 'var(--accent2)'], ['Fat', tot.f, P.fat, 'g', '#c77dff']].map(([n, v, g, u, c]) =>
@@ -1007,6 +1036,14 @@ function viewDiet() {
     ${list.length ? byMeal.map(m => { const items = list.filter(x => x.meal === m); if (!items.length) return '';
       return `<div style="margin-top:6px"><b>${m}</b> <span class="muted small">${fmt(items.reduce((a, x) => a + x.cal, 0))} kcal</span>${items.map(x => `<div class="list-item"><div>${esc(x.name)}<div class="muted small">${fmt(x.cal)} kcal · P ${r1(x.p)}g · C ${r1(x.c)}g · F ${r1(x.f)}g</div></div><button class="x" onclick="delFood('${x.id}')">✕</button></div>`).join('')}</div>`; }).join('') : '<p class="muted">Nothing logged for this day yet.</p>'}
   </div>`;
+}
+function copyPrevDay() {
+  const dt = new Date(dietDate + 'T00:00'); dt.setDate(dt.getDate() - 1); const prev = dstr(dt);
+  const items = S.meals[prev] || [];
+  if (!items.length) return toast(`Nothing logged on ${niceDate(prev)} to copy`, 'bad');
+  if ((S.meals[dietDate] || []).length && !confirm(`Add ${items.length} food${items.length === 1 ? '' : 's'} from ${niceDate(prev)} to this day?`)) return;
+  (S.meals[dietDate] ||= []).push(...items.map(x => ({...x, id: uid()})));
+  save(); checkTasks(); render(); toast(`Copied ${items.length} food${items.length === 1 ? '' : 's'} from ${niceDate(prev)}`, 'good');
 }
 function shiftDiet(n) { const dt = new Date(dietDate + 'T00:00'); dt.setDate(dt.getDate() + n); dietDate = dstr(dt); render(); }
 function pushFood(f, qty) {
@@ -1040,7 +1077,7 @@ function viewProgress() {
   const hist = progEx ? exHistory(progEx) : [];
   const first = hist[0], lastH = hist[hist.length - 1];
   const bw = [...S.bodyweight].sort((a, b) => a.date < b.date ? -1 : 1);
-  return `<h2>Progress</h2>
+  return `<h2>Progress</h2>${weekCard(false)}
   <div class="card" style="margin-bottom:14px"><h3>Lift progress</h3>
     ${exs.length ? `<select onchange="progEx=this.value;render()">${exs.map(e => `<option ${same(e.name, progEx) ? 'selected' : ''}>${esc(e.name)}</option>`).join('')}</select>
       ${first && hist.length > 1 ? `<p>Since your first session (${niceDate(first.d)}): <b>${delta(score(lastH.st), score(first.st))}</b> ${scoreUnit(lastH.st)} · best ever <b>${r1(Math.max(...hist.map(h => score(h.st))))}</b> ${scoreUnit(lastH.st)}</p>` : ''}
@@ -1057,11 +1094,12 @@ function viewProgress() {
       <div class="row"><input id="bwIn" type="number" step="0.1" placeholder="kg"><button class="btn" onclick="logBW()">Log today</button></div>
       ${bw.length ? `<p>Latest <b>${bw[bw.length - 1].kg} kg</b> ${bw.length > 1 ? `· change since start: ${delta(bw[bw.length - 1].kg, bw[0].kg, ' kg', false)}` : ''}</p>` : ''}
       <canvas id="chBW" style="height:180px"></canvas></div>
-  </div>`;
+  </div>${measCard()}`;
 }
 function afterProgress() {
   if (progEx) { const h = exHistory(progEx); drawChart('chEx', h.map(x => ({d: x.d, v: score(x.st)})), '#ff6b35'); }
   drawChart('chBW', [...S.bodyweight].sort((a, b) => a.date < b.date ? -1 : 1).map(b => ({d: b.date, v: b.kg})), '#58a6ff');
+  drawChart('chMeas', [...S.measure].sort((a, b) => a.date < b.date ? -1 : 1).filter(m => m[measField] != null).map(m => ({d: m.date, v: m[measField]})), '#c77dff');
 }
 function logBW() {
   const v = +document.getElementById('bwIn').value; if (!v) return toast('Enter your weight', 'bad');
@@ -1069,8 +1107,148 @@ function logBW() {
   save(); checkTasks(); render(); toast('Body weight logged', 'good');
 }
 
+/* ================= WEEKLY REPORT ================= */
+function weekRange(off) {
+  const n = new Date(), day = (n.getDay() + 6) % 7; // Monday = 0
+  const s = new Date(n.getFullYear(), n.getMonth(), n.getDate() - day - 7 * off);
+  return [...Array(7)].map((_, i) => dstr(new Date(s.getFullYear(), s.getMonth(), s.getDate() + i)));
+}
+function weekStats(off) {
+  const days = weekRange(off), set = new Set(days), ws = S.workouts.filter(w => set.has(w.date));
+  const vol = ws.reduce((a, w) => a + w.exercises.reduce((b, e) => b + exStats(e).vol, 0), 0);
+  const sets = ws.reduce((a, w) => a + w.exercises.reduce((b, e) => b + e.sets.length, 0), 0);
+  const prs = ws.reduce((a, w) => a + (w.prs?.length || 0), 0);
+  const cardio = days.reduce((a, d) => a + cardioTotals(d).min, 0);
+  const fdays = days.filter(d => (S.meals[d] || []).length);
+  const avg = f => fdays.length ? fdays.reduce((a, d) => a + f(dayTotals(d)), 0) / fdays.length : null;
+  const tasks = days.reduce((a, d) => a + (S.tasks[d]?.done.length || 0), 0);
+  const start = new Date(days[0] + 'T00:00').getTime(), end = new Date(days[6] + 'T23:59:59').getTime();
+  const xp = S.xpLog.filter(x => x.ts >= start && x.ts <= end).reduce((a, x) => a + x.n, 0);
+  const bws = S.bodyweight.filter(b => set.has(b.date));
+  return {days, workouts: ws.length, vol, sets, prs, cardio, avgCal: avg(t => t.cal), avgP: avg(t => t.p), tasks, xp,
+    avgBW: bws.length ? bws.reduce((a, b) => a + b.kg, 0) / bws.length : null};
+}
+function weekCard(compact) {
+  const a = weekStats(0), b = weekStats(1), fv = n => Math.abs(n) >= 100 ? fmt(n) : r1(n);
+  const rows = [['🏋️ Workouts', a.workouts, b.workouts, ''], ['📦 Volume lifted', a.vol, b.vol, ' kg'], ['🏆 PRs', a.prs, b.prs, ''], ['🏃 Cardio', a.cardio, b.cardio, ' min'],
+    ['🔁 Sets', a.sets, b.sets, ''], ['🥚 Avg protein / day', a.avgP, b.avgP, ' g'], ['🔥 Avg calories / day', a.avgCal, b.avgCal, ' kcal', true], ['✅ Tasks done', a.tasks, b.tasks, ''], ['⭐ XP earned', a.xp, b.xp, '']];
+  if (a.avgBW != null || b.avgBW != null) rows.push(['⚖️ Avg body weight', a.avgBW, b.avgBW, ' kg', true]);
+  const show = compact ? rows.slice(0, 4) : rows;
+  return `<div class="card" style="margin:14px 0"><h3>📅 This week vs last week <span class="small" style="text-transform:none">${niceDate(a.days[0])} – ${niceDate(a.days[6])}</span></h3>
+    <table><tr><th></th><th>This week</th><th>Last week</th><th>Change</th></tr>
+    ${show.map(([l, x, y, u, neutral]) => `<tr><td>${l}</td><td><b>${x == null ? '—' : fv(x) + u}</b></td><td class="muted">${y == null ? '—' : fv(y) + u}</td>
+      <td>${x == null || y == null || (!x && !y) ? '' : neutral ? `<span class="same">${x - y > 0 ? '+' : ''}${fv(x - y)}${u}</span>` : delta(x, y, u, l.includes('Volume') && y > 0)}</td></tr>`).join('')}</table>
+    ${compact ? '<button class="btn sm ghost" style="margin-top:10px" onclick="go(\'progress\')">Full weekly report →</button>' : '<p class="muted small">Weeks run Monday to Sunday. Calories and body weight are shown without a colour because whether up or down is good depends on your goal.</p>'}</div>`;
+}
+
+/* ================= BODY MEASUREMENTS ================= */
+const MEAS = [['waist', 'Waist', 'cm', true], ['chest', 'Chest', 'cm', false], ['arms', 'Arms (flexed)', 'cm', false], ['thighs', 'Thighs', 'cm', false],
+  ['hips', 'Hips', 'cm', true], ['neck', 'Neck', 'cm', false], ['bodyfat', 'Body fat', '%', true]];
+let measField = 'waist';
+const lastVal = (ms, k) => { for (let i = ms.length - 1; i >= 0; i--) if (ms[i][k] != null) return ms[i][k]; return null; };
+function chg(cur, prev, unit, goodDown) {
+  const d = r1(cur - prev), good = goodDown ? d < 0 : d > 0;
+  return `<span class="${d === 0 ? 'same' : good ? 'up' : 'down'}">${d > 0 ? '▲ +' : '▼ '}${d}${unit}</span>`;
+}
+function measCard() {
+  const ms = [...S.measure].sort((a, b) => a.date < b.date ? -1 : 1), last = ms[ms.length - 1];
+  return `<div class="card" style="margin-top:14px"><h3>📏 Body measurements</h3>
+    <div class="fields" style="grid-template-columns:repeat(auto-fit,minmax(120px,1fr))">${MEAS.map(([k, l, u]) => `<label class="fld"><span>${l} (${u})</span><input id="m_${k}" type="number" step="0.1" min="0" inputmode="decimal" placeholder="${last?.[k] ?? ''}"></label>`).join('')}</div>
+    <div class="row" style="margin-top:10px"><button class="btn" onclick="logMeasure()">Save today's measurements</button><span class="muted small">Fill in only the ones you measured. Measure in the morning, relaxed, at the same spot each time.</span></div>
+    ${ms.length ? `<table style="margin-top:12px"><tr><th></th><th>Latest</th><th>Start</th><th>Change</th></tr>${MEAS.map(([k, l, u, down]) => { const lv = lastVal(ms, k), fv = ms.find(m => m[k] != null)?.[k];
+      if (lv == null) return ''; return `<tr><td>${l}</td><td><b>${lv}${u === '%' ? '%' : ''}</b></td><td class="muted">${fv}${u === '%' ? '%' : ''}</td><td>${lv !== fv ? chg(lv, fv, u === '%' ? '%' : ' cm', down) : '—'}</td></tr>`; }).join('')}</table>
+      <div class="row" style="margin-top:10px"><span class="muted small">Chart:</span><select onchange="measField=this.value;render()">${MEAS.map(([k, l]) => `<option value="${k}" ${measField === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+      <canvas id="chMeas" style="height:180px"></canvas>`
+    : '<p class="muted small" style="margin-top:10px">💡 Your waist size is the best sign of fat loss when the scale doesn\'t move, especially during a recomp.</p>'}</div>`;
+}
+function logMeasure() {
+  const e = {date: today()}; let any = false;
+  for (const [k] of MEAS) { const v = document.getElementById('m_' + k).value; if (v !== '' && +v > 0) { e[k] = +v; any = true; } }
+  if (!any) return toast('Enter at least one measurement', 'bad');
+  const ex = S.measure.find(m => m.date === e.date); if (ex) Object.assign(ex, e); else S.measure.push(e);
+  save(); checkTasks(); render(); toast('Measurements saved', 'good');
+}
+
+/* ================= ACHIEVEMENTS ================= */
+const lifetimeVol = () => S.workouts.reduce((a, w) => a + w.exercises.reduce((b, e) => b + exStats(e).vol, 0), 0);
+const ACH = [
+  ['first_workout', '🏁', 'First Rep', 'Log your first workout', 25, () => S.workouts.length >= 1],
+  ['w10', '💪', 'Getting Serious', 'Log 10 workouts', 50, () => S.workouts.length >= 10],
+  ['w50', '🦍', 'Gym Rat', 'Log 50 workouts', 150, () => S.workouts.length >= 50],
+  ['w100', '🏛️', 'Iron Addict', 'Log 100 workouts', 300, () => S.workouts.length >= 100],
+  ['pr1', '🏆', 'Record Breaker', 'Set your first PR', 25, () => S.workouts.some(w => w.prs?.length)],
+  ['pr25', '📈', 'PR Machine', 'Set 25 PRs', 100, () => S.workouts.reduce((a, w) => a + (w.prs?.length || 0), 0) >= 25],
+  ['vol10k', '🏋️', '10-Tonne Session', 'Lift 10,000 kg in one workout', 75, () => S.workouts.some(w => w.exercises.reduce((b, e) => b + exStats(e).vol, 0) >= 10000)],
+  ['vol100k', '🚛', '100-Tonne Club', 'Lift 100,000 kg in total', 150, () => lifetimeVol() >= 100000],
+  ['bench100', '💯', 'Triple Digits', 'Reach a 100 kg estimated 1RM on Bench Press', 100, () => (bestScore('Bench Press') || 0) >= 100],
+  ['streak7', '🔥', 'On Fire', '7-day streak (3+ tasks each day)', 75, () => streak() >= 7],
+  ['streak30', '⚡', 'Unstoppable', '30-day streak', 250, () => streak() >= 30],
+  ['perfect', '🌟', 'Perfect Day', 'Finish every daily task in one day', 30, () => Object.values(S.tasks).some(t => t.bonus)],
+  ['protein7', '🥚', 'Protein Pro', 'Hit your protein goal on 7 days', 75, () => Object.keys(S.meals).filter(d => dayTotals(d).p >= S.profile.protein).length >= 7],
+  ['cardio10', '🏃', 'Cardio Starter', 'Log 10 cardio sessions', 50, () => S.cardio.length >= 10],
+  ['cardio1000', '🫀', 'Endurance Engine', 'Do 1,000 minutes of cardio in total', 150, () => S.cardio.reduce((a, c) => a + c.min, 0) >= 1000],
+  ['run5k', '🥇', '5K Finisher', 'Run 5 km in one session', 50, () => S.cardio.some(c => (c.type === 'Running' || c.type === 'Treadmill') && c.km >= 5)],
+  ['plan', '🎯', 'Game Plan', 'Set up your plan and goal', 20, () => !!(calcPlan(S.profile) && S.profile.goal)],
+  ['measured', '📏', 'Measured Up', 'Log your body measurements', 20, () => S.measure.length >= 1],
+  ['weigh14', '⚖️', 'Consistent Tracker', 'Log your body weight on 14 days', 50, () => S.bodyweight.length >= 14],
+  ['architect', '🛠️', 'Architect', 'Create your own workout', 20, () => S.templates.length >= 1]
+];
+function checkAchievements() {
+  for (const [id, ic, name, , xp, test] of ACH) {
+    if (S.achievements[id]) continue;
+    let ok = false; try { ok = test(); } catch (e) {}
+    if (ok) { S.achievements[id] = Date.now(); addXP(xp, 'Achievement: ' + name); setTimeout(() => toast(`${ic} Achievement unlocked: ${name} (+${xp} XP)`, 'good', 4500), 600); }
+  }
+}
+function achCard() {
+  const n = ACH.filter(a => S.achievements[a[0]]).length;
+  return `<div class="card" style="margin-top:14px"><h3>🎖️ Achievements <span class="small" style="text-transform:none">${n} / ${ACH.length} unlocked</span></h3>
+    <div class="achs">${ACH.map(([id, ic, name, desc, xp]) => { const u = S.achievements[id];
+      return `<div class="ach ${u ? 'got' : ''}"><div style="font-size:28px">${u ? ic : '🔒'}</div><b>${name}</b><div class="muted small">${desc}</div>
+        <div class="small" style="color:var(--accent2);margin-top:4px">+${xp} XP${u ? ' · ' + new Date(u).toLocaleDateString(undefined, {month: 'short', day: 'numeric'}) : ''}</div></div>`; }).join('')}</div></div>`;
+}
+
+/* ================= CALCULATORS ================= */
+const PLATES = [25, 20, 15, 10, 5, 2.5, 1.25];
+const PLATE_COL = {25: '#e5534b', 20: '#58a6ff', 15: '#e3b341', 10: '#3fb950', 5: '#e6edf3', 2.5: '#8b949e', 1.25: '#c77dff'};
+function openTools() {
+  modal(`<h2>🧮 Gym calculators</h2>
+  <div class="res"><b>Plate calculator</b> <span class="muted small">what to load on each side</span>
+    <div class="row" style="margin-top:8px"><label class="row small muted" style="gap:4px">Target <input id="plT" type="number" step="2.5" min="0" value="60" oninput="calcTools()" style="width:80px"> kg</label>
+      <label class="row small muted" style="gap:4px">Bar <select id="plB" onchange="calcTools()"><option value="20">20 kg (Olympic)</option><option value="15">15 kg (women's)</option><option value="10">10 kg (EZ / short)</option><option value="0">No bar (dumbbell / machine)</option></select></label></div>
+    <div id="plOut" style="margin-top:10px"></div></div>
+  <div class="res"><b>One-rep max (1RM) calculator</b>
+    <div class="row" style="margin-top:8px"><label class="row small muted" style="gap:4px">Weight <input id="rmW" type="number" step="0.5" min="0" value="60" oninput="calcTools()" style="width:80px"> kg</label>
+      <label class="row small muted" style="gap:4px">× Reps <input id="rmR" type="number" min="1" value="8" oninput="calcTools()" style="width:64px"></label></div>
+    <div id="rmOut" style="margin-top:10px"></div></div>
+  <button class="btn" onclick="closeModal()">Close</button>`);
+  calcTools();
+}
+function calcTools() {
+  const g = id => document.getElementById(id); if (!g('plT')) return;
+  const T = +g('plT').value || 0, B = +g('plB').value; let side = (T - B) / 2; const out = [];
+  if (T < B) g('plOut').innerHTML = '<span class="muted small">That\'s lighter than the bar.</span>';
+  else {
+    for (const p of PLATES) while (side >= p - 1e-9) { out.push(p); side -= p; }
+    g('plOut').innerHTML = `<div class="small muted">Each side:</div><div class="row" style="gap:4px;margin-top:4px;align-items:center">${out.length ? out.map(p => `<span class="plate" style="background:${PLATE_COL[p]};height:${22 + p * 1.6}px">${p}</span>`).join('') : '<span class="muted small">Just the bar</span>'}</div>
+      ${side > 0.001 ? `<div class="small down" style="margin-top:6px">Can't make exactly ${T} kg with standard plates. Closest: ${r1(T - side * 2)} kg.</div>` : ''}`;
+  }
+  const w = +g('rmW').value || 0, r = +g('rmR').value || 0;
+  if (!(w > 0 && r > 0)) { g('rmOut').innerHTML = ''; return; }
+  const one = r === 1 ? w : e1rm(w, r);
+  g('rmOut').innerHTML = `<div>Estimated 1RM: <b style="font-size:20px">${r1(one)} kg</b></div>
+    <table style="margin-top:6px"><tr><th>% of 1RM</th><th>Weight</th><th>≈ Reps</th><th>Good for</th></tr>
+    ${[[95, 2, 'Strength'], [90, 4, 'Strength'], [85, 6, 'Strength'], [80, 8, 'Muscle'], [75, 10, 'Muscle'], [70, 12, 'Muscle'], [65, 15, 'Endurance'], [60, 18, 'Endurance']].map(([p, rr, gf]) =>
+      `<tr><td>${p}%</td><td><b>${Math.round(one * p / 100 / 2.5) * 2.5} kg</b></td><td>${rr}</td><td class="muted small">${gf}</td></tr>`).join('')}</table>`;
+}
+function elapsedStr(start) {
+  const s = Math.max(0, Math.floor((Date.now() - start) / 1000)), h = Math.floor(s / 3600);
+  return (h ? h + ':' + String(Math.floor(s % 3600 / 60)).padStart(2, '0') : Math.floor(s / 60)) + ':' + String(s % 60).padStart(2, '0');
+}
+
 /* ================= RANK ================= */
-function viewRank() {
+function viewRank() { return viewRankBase() + achCard(); }
+function viewRankBase() {
   const r = rankInfo(S.xp);
   return `<h2>Rank</h2>
   <div class="card" style="margin-bottom:14px;text-align:center">${'<div style="display:flex;justify-content:center">' + badge(S.xp, 130) + '</div>'}
@@ -1109,6 +1287,7 @@ function viewSettings() {
 function exportData() {
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(S, null, 2)], {type: 'application/json'}));
   a.download = `ironlog-backup-${today()}.json`; a.click();
+  S.lastExport = Date.now(); save();
 }
 function importData(file) {
   if (!file) return; const rd = new FileReader();
@@ -1119,6 +1298,8 @@ function resetAll() { if (confirm('Delete ALL data? This cannot be undone.') && 
 
 /* ================= BOOT ================= */
 checkTasks(); render();
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+setInterval(() => { const el = document.getElementById('wkElapsed'); if (el && S.draft && !S.draft.editId) el.textContent = '⏱ ' + elapsedStr(S.draft.started); }, 1000);
 window.addEventListener('resize', () => { if (tab === 'progress') afterProgress(); if (tab === 'cardio') afterCardio(); });
 // roll over to a new day's tasks if the app is left open past midnight
 let lastDay = today(); setInterval(() => { if (today() !== lastDay) { lastDay = today(); dietDate = lastDay; checkTasks(); render(); } }, 60000);
