@@ -14,4 +14,5 @@ A web app that tracks gym progress, diet, cardio, daily tasks and a rank/XP syst
 - **🥗 Diet:** calories, protein, carbs, fat and water. Quick-add foods (including Indian staples), save your own, and copy the previous day's food.
 - **📈 Progress:** this week vs last week, strength charts, PRs, body weight, and body measurements (waist, chest, arms…).
 - **🏅 Ranks & achievements:** earn XP from daily tasks, workouts, PRs and cardio, climbing from Rookie to Legend. 20 achievements to unlock.
+- **👤 Accounts:** sign in with your own ID, password and profile picture. Each person has separate progress and rank, and a leaderboard ranks everyone on the device.
 - **✅ Daily tasks:** 5 new tasks every day. Most tick themselves off from what you log.
