@@ -160,7 +160,11 @@ function load() {
 }
 function merge(s) { const d = defaults(); const r = Object.assign(d, s); r.profile = Object.assign(defaults().profile, s.profile || {}); return r; }
 let S = load();
-const save = () => { if (KEY) localStorage.setItem(KEY, JSON.stringify(S)); };
+const save = () => {
+  if (!KEY) return;
+  try { localStorage.setItem(KEY, JSON.stringify(S)); }
+  catch (e) { toast('⚠️ Couldn\'t save: this device\'s storage for the app is full. Export a backup in Settings and free up space.', 'bad', 6000); }
+};
 
 const EXERCISES = ['Bench Press','Incline Bench Press','Dumbbell Bench Press','Chest Fly','Push-up','Dips',
   'Overhead Press','Dumbbell Shoulder Press','Lateral Raise','Face Pull','Shrugs',
@@ -533,6 +537,22 @@ function render() {
   if (tab === 'progress') afterProgress();
   if (tab === 'plan') updatePlan();
   if (tab === 'cardio') afterCardio();
+  if (tab === 'settings') showStorageInfo();
+}
+// Ask the browser to keep this site's data permanently (not auto-cleared when space runs low)
+async function requestPersist() {
+  try { if (navigator.storage?.persist && !(await navigator.storage.persisted())) await navigator.storage.persist(); } catch (e) {}
+}
+async function showStorageInfo() {
+  const el = document.getElementById('storageInfo'); if (!el) return;
+  let used = 0; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('ironlog')) used += (k.length + (localStorage.getItem(k) || '').length) * 2; }
+  let persisted = null; try { persisted = navigator.storage?.persisted ? await navigator.storage.persisted() : null; } catch (e) {}
+  const kb = used / 1024, accs = getAccounts().length;
+  el.innerHTML = `<div class="list-item"><span>💾 Space used by IronLog</span><b>${kb < 1024 ? r1(kb) + ' KB' : r1(kb / 1024) + ' MB'} <span class="muted small">of ~5 MB</span></b></div>
+    <div class="list-item"><span>👥 Accounts on this device</span><b>${accs}</b></div>
+    <div class="list-item"><span>🛡️ Protected from automatic clean-up</span><b class="${persisted ? 'up' : 'same'}">${persisted === null ? 'Not supported here' : persisted ? 'Yes ✓' : 'Not yet'}</b></div>
+    ${persisted === false ? '<div class="muted small" style="margin-top:6px">Your browser decides this. Installing the app to your home screen or using it often usually turns it on. <button class="btn sm ghost" onclick="requestPersist().then(showStorageInfo)">Ask again</button></div>' : ''}
+    ${kb > 4000 ? '<div class="warn small">Storage is almost full. Export a backup, then delete old accounts or use smaller photos.</div>' : ''}`;
 }
 
 /* ================= HOME ================= */
@@ -1299,8 +1319,10 @@ function viewSettings() {
       <label class="row" style="justify-content:space-between;margin-bottom:8px"><span>Your name</span><input value="${esc(P.name)}" onchange="S.profile.name=this.value.trim();save()" style="width:160px"></label>
       ${f('cal', 'Daily calories (kcal)', 50)}${f('protein', 'Protein (g)')}${f('carbs', 'Carbs (g)')}${f('fat', 'Fat (g)')}${f('water', 'Water (ml)', 250)}${f('cardioGoal', 'Daily cardio goal (min)', 5)}
       <p class="muted small">Tip: use the <a href="#" style="color:var(--blue)" onclick="go('plan');return false">🎯 Plan</a> tab to calculate these from your height, weight and goal. You can still fine-tune them here.</p></div>
-    <div class="card"><h3>Your data</h3>
-      <p class="muted small">Everything is saved in this browser on this device. Export a backup regularly, especially before clearing browser data.</p>
+    <div class="card"><h3>📱 Your data (stored on this device)</h3>
+      <div class="tip small">🔒 Your workouts, diet, cardio, measurements, photos and password are saved <b>only on this device</b>, in this browser. Nothing is uploaded to any server. The website link only delivers the app itself.</div>
+      <div id="storageInfo" class="small" style="margin:10px 0">Checking storage…</div>
+      <p class="muted small">⚠️ Clearing this browser's site data or "browsing history & cookies", or uninstalling the browser, deletes your data. Export a backup now and then, and keep the file somewhere safe (Google Drive, email to yourself, etc.).</p>
       <div class="row"><button class="btn ghost" onclick="exportData()">⬇ Export backup</button>
         <label class="btn ghost">⬆ Import backup<input type="file" accept=".json" style="display:none" onchange="importData(this.files[0])"></label></div>
       <hr style="border-color:var(--line);margin:16px 0"><button class="btn danger" onclick="resetAll()">Reset all my progress</button></div>
@@ -1504,7 +1526,7 @@ function startApp(acc) {
   save();
   tab = S.profile.height ? 'home' : 'plan'; dietDate = today(); progEx = null; tplEdit = null; authPrefill = '';
   cardioForm = {type: 'Running', inten: 'moderate'};
-  checkTasks(); render(); window.scrollTo(0, 0);
+  checkTasks(); render(); window.scrollTo(0, 0); requestPersist();
 }
 function logout() {
   stopRest(); closeModal(); setSession(null);
