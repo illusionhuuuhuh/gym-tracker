@@ -76,7 +76,14 @@ canvas{width:100%;height:220px;display:block}
 details{margin-top:8px}summary{cursor:pointer;color:var(--blue);font-size:14px}
 .learn h4{margin:14px 0 6px;color:var(--accent2)}.learn ul{margin:0;padding-left:20px}.learn li{margin:4px 0}
 .macro{text-align:center;background:var(--panel2);border-radius:10px;padding:10px}.macro b{display:block;font-size:22px}
-#toasts{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;z-index:50;align-items:center}
+#restBar{position:fixed;left:0;right:0;bottom:0;z-index:30;display:none}
+#restBar.on{display:block}
+.rb{position:relative;max-width:960px;margin:0 auto;background:var(--panel2);border:1px solid var(--accent);border-bottom:0;border-radius:14px 14px 0 0;padding:12px 16px;display:flex;align-items:center;gap:8px;overflow:hidden;box-shadow:0 -8px 24px #0008}
+.rbfill{position:absolute;left:0;top:0;bottom:0;background:#ff6b3522;transition:width .25s linear;pointer-events:none}
+.rb .lbl{position:relative;flex:1;font-size:15px}.rb .lbl b{font-size:24px;font-variant-numeric:tabular-nums;margin-left:6px}
+.rb button{position:relative}
+.chip.on{border-color:var(--accent);background:#ff6b3522}
+#toasts{position:fixed;bottom:84px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;z-index:50;align-items:center}
 .toast{background:var(--panel2);border:1px solid var(--line);border-left:4px solid var(--accent);padding:10px 16px;border-radius:10px;box-shadow:0 8px 24px #0008;animation:pop .25s}
 .toast.good{border-left-color:var(--good)}.toast.bad{border-left-color:var(--bad)}
 @keyframes pop{from{transform:translateY(10px);opacity:0}}
@@ -92,6 +99,7 @@ details{margin-top:8px}summary{cursor:pointer;color:var(--blue);font-size:14px}
 <body>
 <header><div class="bar"><div class="logo">IRON<span>LOG</span></div><nav id="nav"></nav></div></header>
 <main id="main"></main>
+<div id="restBar"></div>
 <div id="toasts"></div>
 <div id="modalRoot"></div>
 <datalist id="exlist"></datalist>
@@ -112,7 +120,7 @@ function defaults() {
     profile: {name: '', cal: 2500, protein: 150, carbs: 300, fat: 70, water: 3000,
       sex: '', age: '', height: '', weight: '', activity: 'moderate', exp: 'beginner', days: 4, diet: 'nonveg', goal: ''},
     workouts: [], meals: {}, water: {}, tasks: {}, xp: 0, xpLog: [],
-    bodyweight: [], customEx: [], customFoods: [], draft: null
+    bodyweight: [], customEx: [], customFoods: [], draft: null, templates: [], restSec: 90, restAuto: true
   };
 }
 function load() {
@@ -543,12 +551,21 @@ function viewWorkout() {
     <div class="card" style="margin-bottom:14px"><div class="row"><button class="btn" onclick="startWorkout()">▶ Start new workout</button>
       ${S.workouts.length ? '<button class="btn ghost" onclick="startWorkout(true)">↻ Repeat last workout</button>' : ''}</div>
       <p class="muted small">Log your sets; when you finish I'll compare each lift with last time and detect personal records. +30 XP per workout, +20 XP per PR.</p></div>
+    <div class="card" style="margin-bottom:14px"><h3>Templates <span class="small" style="text-transform:none">tap to start</span></h3>
+      ${allTemplates().map(t => `<div class="list-item"><div><b>${esc(t.name)}</b>${t.builtin ? '<span class="tag">starter</span>' : ''}<div class="muted small">${t.exercises.map(e => `${esc(e.name)} ${e.sets.length}×${e.sets[0]?.reps || '?'}`).join(' · ')}</div></div>
+        <div class="row"><button class="btn sm" onclick="startTemplate('${t.id}')">▶ Start</button>${t.builtin ? '' : `<button class="x" title="Delete template" onclick="delTemplate('${t.id}')">✕</button>`}</div></div>`).join('')}
+      <p class="muted small">Make your own: during a workout tap <b>💾 Save as template</b>, or save a past workout from History.</p></div>
     <div class="card"><h3>History</h3>${hist.length ? hist.map(w => `<div class="list-item"><div><b>${niceDate(w.date)}</b> <span class="muted small">· ${fmt(w.exercises.reduce((a, e) => a + exStats(e).vol, 0))} kg</span>
       ${w.improve != null ? delta(w.improve + 100, 100) : ''} ${w.prs?.length ? '🏆×' + w.prs.length : ''}<div class="muted small">${w.exercises.map(e => esc(e.name)).join(' · ')}</div></div>
-      <div class="row"><button class="btn sm ghost" onclick="showWorkout('${w.id}')">View</button><button class="x" title="Delete" onclick="delWorkout('${w.id}')">✕</button></div></div>`).join('') : '<p class="muted">No workouts logged yet.</p>'}</div>`;
+      <div class="row"><button class="btn sm ghost" onclick="showWorkout('${w.id}')">View</button><button class="btn sm ghost" onclick="editWorkout('${w.id}')">✎ Edit</button><button class="x" title="Delete" onclick="delWorkout('${w.id}')">✕</button></div></div>`).join('') : '<p class="muted">No workouts logged yet.</p>'}</div>`;
   }
   const D = S.draft;
-  return `<h2>Workout in progress <span class="muted small">started ${new Date(D.started).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})}</span></h2>
+  const editW = D.editId && S.workouts.find(w => w.id === D.editId);
+  return `<h2>${editW ? `✎ Editing workout <span class="muted small">from ${niceDate(editW.date)}</span>` : `Workout in progress <span class="muted small">started ${new Date(D.started).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})}</span>`}</h2>
+  ${editW ? '' : `<div class="card" style="margin-bottom:14px;padding:12px 16px"><div class="row"><b>⏱️ Rest timer</b>
+    <div class="chips">${[60, 90, 120, 180].map(s => `<span class="chip ${S.restSec === s ? 'on' : ''}" onclick="S.restSec=${s};save();render()">${s < 120 ? s + 's' : s / 60 + ' min'}</span>`).join('')}</div>
+    <button class="btn sm" onclick="startRest()">Start</button>
+    <label class="row small muted" style="gap:4px;margin-left:auto"><input type="checkbox" ${S.restAuto ? 'checked' : ''} onchange="S.restAuto=this.checked;save()"> auto-start after each set</label></div></div>`}
   ${D.exercises.map((e, ei) => { const last = lastSession(e.name);
     const n = D.exercises.length;
     return `<div class="ex"><div class="hd"><b>${esc(e.name)}</b><div class="row" style="gap:2px">
@@ -559,18 +576,20 @@ function viewWorkout() {
       <div class="muted small">${last ? `Last time (${niceDate(last.w.date)}): ${setsText(last.ex)} — beat it!` : 'First time — set a baseline.'}</div>
       ${e.sets.map((s, si) => `<div class="set"><span class="n">${si + 1}</span>
         <input type="number" inputmode="decimal" min="0" step="0.5" placeholder="kg" value="${s.weight}" oninput="setVal(${ei},${si},'weight',this.value)"> <span class="muted small">kg ×</span>
-        <input type="number" inputmode="numeric" min="0" placeholder="reps" value="${s.reps}" oninput="setVal(${ei},${si},'reps',this.value)"> <span class="muted small">reps</span>
+        <input type="number" inputmode="numeric" min="0" placeholder="${s.target ? esc(s.target) : 'reps'}" value="${s.reps}" oninput="setVal(${ei},${si},'reps',this.value)" onchange="if(S.restAuto&&!S.draft.editId&&+this.value>0)startRest()"> <span class="muted small">reps</span>
         <button class="mv" title="Move set up" ${si === 0 ? 'disabled' : ''} onclick="moveSet(${ei},${si},-1)">▲</button>
         <button class="mv" title="Move set down" ${si === e.sets.length - 1 ? 'disabled' : ''} onclick="moveSet(${ei},${si},1)">▼</button>
         <button class="x" title="Remove set" onclick="delSet(${ei},${si})">✕</button></div>`).join('')}
       <button class="btn sm ghost" onclick="addSet(${ei})">+ Add set</button></div>`; }).join('')}
   <div class="card" style="margin-bottom:14px"><div class="row"><input id="newEx" list="exlist" placeholder="Exercise name (e.g. Bench Press)" style="flex:1" onkeydown="if(event.key==='Enter')addEx()"><button class="btn ghost" onclick="addEx()">+ Add exercise</button></div>
     <div class="muted small" style="margin-top:6px">Leave kg at 0 for bodyweight moves (push-ups, pull-ups) — they're compared by reps.</div></div>
-  <div class="row"><button class="btn" onclick="finishWorkout()">✔ Finish workout</button><button class="btn danger" onclick="if(confirm('Discard this workout?')){S.draft=null;save();render()}">Discard</button></div>`;
+  <div class="row"><button class="btn" onclick="finishWorkout()">${editW ? '✔ Save changes' : '✔ Finish workout'}</button>
+    <button class="btn ghost" onclick="saveTemplateFrom(S.draft.exercises)">💾 Save as template</button>
+    <button class="btn danger" onclick="if(confirm(S.draft.editId?'Cancel editing? Your changes will be lost.':'Discard this workout?')){S.draft=null;stopRest();save();render()}">${editW ? 'Cancel edit' : 'Discard'}</button></div>`;
 }
 function startWorkout(repeat) {
   S.draft = {started: Date.now(), exercises: []};
-  if (repeat) { const lw = sortedWorkouts()[0]; S.draft.exercises = lw.exercises.map(e => ({name: e.name, sets: e.sets.map(s => ({weight: s.weight, reps: ''}))})); }
+  if (repeat) { const lw = sortedWorkouts()[0]; S.draft.exercises = lw.exercises.map(e => ({name: e.name, sets: e.sets.map(s => ({weight: s.weight, reps: '', target: s.reps}))})); }
   save(); render();
 }
 function addEx() {
@@ -578,10 +597,10 @@ function addEx() {
   const known = [...EXERCISES, ...S.customEx].find(e => same(e, name));
   if (!known) S.customEx.push(name);
   const nm = known || name; const last = lastSession(nm);
-  S.draft.exercises.push({name: nm, sets: last ? last.ex.sets.map(s => ({weight: s.weight, reps: ''})) : [{weight: '', reps: ''}]});
+  S.draft.exercises.push({name: nm, sets: last ? last.ex.sets.map(s => ({weight: s.weight, reps: '', target: s.reps})) : [{weight: '', reps: ''}]});
   save(); render(); setTimeout(() => document.getElementById('newEx')?.focus(), 0);
 }
-function addSet(ei) { const sets = S.draft.exercises[ei].sets; const l = sets[sets.length - 1]; sets.push({weight: l ? l.weight : '', reps: l ? l.reps : ''}); save(); render(); }
+function addSet(ei) { const sets = S.draft.exercises[ei].sets; const l = sets[sets.length - 1]; sets.push({weight: l ? l.weight : '', reps: l ? l.reps : '', target: l ? l.target : ''}); save(); render(); }
 function delSet(ei, si) { S.draft.exercises[ei].sets.splice(si, 1); save(); render(); }
 function delEx(ei) { S.draft.exercises.splice(ei, 1); save(); render(); }
 function swap(arr, i, j) { if (j < 0 || j >= arr.length) return false; [arr[i], arr[j]] = [arr[j], arr[i]]; return true; }
@@ -600,14 +619,15 @@ function setVal(ei, si, k, v) { S.draft.exercises[ei].sets[si][k] = v; save(); }
 function finishWorkout() {
   const exs = S.draft.exercises.map(e => ({name: e.name, sets: e.sets.filter(s => +s.reps > 0).map(s => ({reps: +s.reps, weight: +s.weight || 0}))})).filter(e => e.sets.length);
   if (!exs.length) return toast('Enter reps for at least one set first', 'bad');
-  const ts = Date.now(), results = [], prs = [];
-  for (const e of exs) {
-    const st = exStats(e), last = lastSession(e.name, ts), prev = last ? exStats(last.ex) : null, pb = bestScore(e.name, ts);
-    const pr = pb != null && score(st) > pb + 1e-9; if (pr) prs.push(e.name);
-    results.push({name: e.name, st, prev, prevDate: last?.w.date, pr});
+  stopRest();
+  if (S.draft.editId) {
+    const old = S.workouts.find(x => x.id === S.draft.editId);
+    if (old) old.exercises = exs;
+    S.draft = null; recomputeAll(); save(); checkTasks(); render();
+    toast('Workout updated', 'good'); if (old) showWorkout(old.id);
+    return;
   }
-  const comps = results.filter(r => r.prev && score(r.prev) > 0).map(r => (score(r.st) - score(r.prev)) / score(r.prev) * 100);
-  const improve = comps.length ? comps.reduce((a, b) => a + b, 0) / comps.length : null;
+  const ts = Date.now(), {results, prs, improve} = analyze(exs, ts);
   const w = {id: uid(), date: today(), ts, exercises: exs, prs, improve};
   S.workouts.push(w); S.draft = null;
   addXP(30, 'Workout logged'); prs.forEach(n => addXP(20, 'PR: ' + n));
@@ -626,11 +646,90 @@ function resultsHtml(w, results, fresh) {
   <button class="btn" onclick="closeModal()">Nice!</button>`;
 }
 function showWorkout(id) {
-  const w = S.workouts.find(x => x.id === id);
-  const results = w.exercises.map(e => { const last = lastSession(e.name, w.ts); return {name: e.name, st: exStats(e), prev: last ? exStats(last.ex) : null, prevDate: last?.w.date, pr: (w.prs || []).includes(e.name)}; });
-  modal(resultsHtml(w, results, false) + `<div class="small muted" style="margin-top:10px">${w.exercises.map(e => `<div><b>${esc(e.name)}:</b> ${setsText(e)}</div>`).join('')}</div>`);
+  const w = S.workouts.find(x => x.id === id); if (!w) return;
+  const {results} = analyze(w.exercises, w.ts);
+  modal(resultsHtml(w, results, false) + `<div class="small muted" style="margin-top:10px">${w.exercises.map(e => `<div><b>${esc(e.name)}:</b> ${setsText(e)}</div>`).join('')}</div>
+    <div class="row" style="margin-top:12px">${S.draft ? '' : `<button class="btn sm ghost" onclick="editWorkout('${w.id}')">✎ Edit workout</button>`}<button class="btn sm ghost" onclick="saveTemplateFrom(S.workouts.find(x=>x.id==='${w.id}').exercises)">💾 Save as template</button></div>`);
 }
-function delWorkout(id) { if (!confirm('Delete this workout?')) return; S.workouts = S.workouts.filter(w => w.id !== id); save(); render(); }
+function delWorkout(id) { if (!confirm('Delete this workout?')) return; S.workouts = S.workouts.filter(w => w.id !== id); recomputeAll(); save(); render(); }
+
+// Compare a set of exercises against everything logged before `ts`
+function analyze(exs, ts) {
+  const results = [], prs = [];
+  for (const e of exs) {
+    const st = exStats(e), last = lastSession(e.name, ts), prev = last ? exStats(last.ex) : null, pb = bestScore(e.name, ts);
+    const pr = pb != null && score(st) > pb + 1e-9; if (pr) prs.push(e.name);
+    results.push({name: e.name, st, prev, prevDate: last?.w.date, pr});
+  }
+  const comps = results.filter(r => r.prev && score(r.prev) > 0).map(r => (score(r.st) - score(r.prev)) / score(r.prev) * 100);
+  const improve = comps.length ? comps.reduce((a, b) => a + b, 0) / comps.length : null;
+  return {results, prs, improve};
+}
+// After an edit/delete, later workouts' "vs last time" and PR flags may change
+function recomputeAll() { for (const w of S.workouts) { const a = analyze(w.exercises, w.ts); w.prs = a.prs; w.improve = a.improve; } }
+function editWorkout(id) {
+  if (S.draft) return toast('Finish or discard your current workout first', 'bad');
+  const w = S.workouts.find(x => x.id === id); if (!w) return;
+  S.draft = {editId: id, started: w.ts, exercises: w.exercises.map(e => ({name: e.name, sets: e.sets.map(s => ({weight: s.weight || '', reps: s.reps}))}))};
+  save(); closeModal(); go('workout');
+}
+
+/* ---------- templates ---------- */
+const STARTER_TEMPLATES = [
+  ['Full Body (beginner)', [['Squat', 3, 8], ['Bench Press', 3, 8], ['Barbell Row', 3, 8], ['Overhead Press', 2, 10], ['Hanging Leg Raise', 2, 10]]],
+  ['Push', [['Bench Press', 4, 8], ['Overhead Press', 3, 8], ['Incline Bench Press', 3, 10], ['Lateral Raise', 3, 12], ['Tricep Pushdown', 3, 12]]],
+  ['Pull', [['Deadlift', 3, 5], ['Pull-up', 3, 8], ['Barbell Row', 3, 8], ['Face Pull', 3, 15], ['Barbell Curl', 3, 10]]],
+  ['Legs', [['Squat', 4, 6], ['Romanian Deadlift', 3, 10], ['Leg Press', 3, 12], ['Leg Curl', 3, 12], ['Calf Raise', 4, 15]]],
+  ['Upper', [['Bench Press', 4, 6], ['Barbell Row', 4, 8], ['Overhead Press', 3, 8], ['Lat Pulldown', 3, 10], ['Dumbbell Curl', 2, 12], ['Tricep Pushdown', 2, 12]]],
+  ['Lower', [['Squat', 4, 6], ['Romanian Deadlift', 3, 8], ['Bulgarian Split Squat', 3, 10], ['Leg Extension', 3, 12], ['Calf Raise', 3, 15]]]
+].map(([name, ex], i) => ({id: 'starter' + i, builtin: true, name, exercises: ex.map(([n, sets, reps]) => ({name: n, sets: Array.from({length: sets}, () => ({weight: '', reps}))}))}));
+const allTemplates = () => [...S.templates, ...STARTER_TEMPLATES];
+function startTemplate(id) {
+  const t = allTemplates().find(x => x.id === id); if (!t) return;
+  S.draft = {started: Date.now(), exercises: t.exercises.map(e => {
+    const last = lastSession(e.name)?.ex.sets || [];
+    return {name: e.name, sets: e.sets.map((s, i) => ({weight: s.weight || (last[i] || last[last.length - 1] || {}).weight || '', reps: '', target: s.reps || ''}))};
+  })};
+  save(); render(); toast(`Started "${t.name}". Weights are filled in from last time.`, 'good');
+}
+function saveTemplateFrom(exercises) {
+  const exs = exercises.filter(e => e.sets.length);
+  if (!exs.length) return toast('Add some exercises first', 'bad');
+  const name = (prompt('Template name (e.g. Push Day):') || '').trim(); if (!name) return;
+  S.templates.unshift({id: uid(), name, exercises: exs.map(e => ({name: e.name, sets: e.sets.map(s => ({weight: +s.weight || '', reps: +s.reps || +s.target || ''}))}))});
+  save(); toast(`Template "${name}" saved`, 'good'); if (tab === 'workout' && !S.draft) render();
+}
+function delTemplate(id) { if (!confirm('Delete this template?')) return; S.templates = S.templates.filter(t => t.id !== id); save(); render(); }
+
+/* ---------- rest timer ---------- */
+const rest = {end: 0, total: 0, iv: null};
+let audioCtx = null;
+const mmss = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+function startRest(sec) {
+  sec = sec || S.restSec || 90; rest.total = sec; rest.end = Date.now() + sec * 1000;
+  try { audioCtx ||= new (window.AudioContext || window.webkitAudioContext)(); audioCtx.resume?.(); } catch (e) {}
+  const el = document.getElementById('restBar');
+  el.innerHTML = `<div class="rb"><div class="rbfill" id="rbFill"></div><span class="lbl">⏱️ Rest<b id="rbTime"></b></span>
+    <button class="btn sm ghost" onclick="adjRest(-15)">−15s</button><button class="btn sm ghost" onclick="adjRest(15)">+15s</button><button class="btn sm" onclick="stopRest()">Skip</button></div>`;
+  el.className = 'on'; clearInterval(rest.iv); rest.iv = setInterval(tickRest, 250); tickRest();
+}
+function adjRest(s) { rest.end += s * 1000; rest.total = Math.max(1, rest.total + s); tickRest(); }
+function stopRest() { clearInterval(rest.iv); rest.iv = null; const el = document.getElementById('restBar'); el.className = ''; el.innerHTML = ''; }
+function tickRest() {
+  const left = Math.ceil((rest.end - Date.now()) / 1000);
+  if (left <= 0) { stopRest(); beep(); navigator.vibrate?.([300, 120, 300]); toast('⏱️ Rest over. Time for your next set! 💪', 'good', 3500); return; }
+  document.getElementById('rbTime').textContent = mmss(left);
+  document.getElementById('rbFill').style.width = Math.min(100, (1 - left / rest.total) * 100) + '%';
+}
+function beep() {
+  if (!audioCtx) return;
+  [0, 0.25, 0.5].forEach((t, i) => {
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain(); o.frequency.value = i === 2 ? 1320 : 880;
+    o.connect(g); g.connect(audioCtx.destination); const at = audioCtx.currentTime + t;
+    g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.3, at + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.2);
+    o.start(at); o.stop(at + 0.22);
+  });
+}
 
 /* ================= DIET ================= */
 function viewDiet() {
