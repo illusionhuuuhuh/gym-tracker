@@ -109,6 +109,9 @@ textarea:focus{outline:2px solid var(--accent);border-color:transparent}
 .photo-pick>div{width:104px;height:104px;border-radius:50%;border:2px dashed var(--accent);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--muted);overflow:hidden;background:var(--panel2)}
 .photo-pick>div img{width:100%;height:100%;object-fit:cover}
 .photo-pick:hover>div{border-style:solid}
+.cam{position:relative;width:100%;max-width:360px;aspect-ratio:1;margin:0 auto;border-radius:16px;overflow:hidden;background:#000}
+.cam video{width:100%;height:100%;object-fit:cover;display:block}
+.cam-ring{position:absolute;inset:10%;border:3px solid #ffffffaa;border-radius:50%;pointer-events:none;box-shadow:0 0 0 999px #0006}
 #toasts{position:fixed;bottom:84px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;z-index:50;align-items:center}
 .toast{background:var(--panel2);border:1px solid var(--line);border-left:4px solid var(--accent);padding:10px 16px;border-radius:10px;box-shadow:0 8px 24px #0008;animation:pop .25s}
 .toast.good{border-left-color:var(--good)}.toast.bad{border-left-color:var(--bad)}
@@ -484,7 +487,7 @@ function toast(msg, type = '', ms = 2600) {
   document.getElementById('toasts')?.appendChild(el); setTimeout(() => el.remove(), ms);
 }
 function modal(html) { document.getElementById('modalRoot').innerHTML = `<div class="modal" onclick="if(event.target===this)closeModal()"><div class="card">${html}</div></div>`; }
-function closeModal() { document.getElementById('modalRoot').innerHTML = ''; }
+function closeModal() { stopCamera(); document.getElementById('modalRoot').innerHTML = ''; }
 function pbar(val, goal, color, overOk) {
   const pct = Math.min(100, goal ? val / goal * 100 : 0);
   return `<div class="pbar"><div style="width:${pct}%;background:${val > goal * 1.1 && color !== 'var(--blue)' && !overOk ? 'var(--bad)' : color}"></div></div>`;
@@ -1304,7 +1307,8 @@ function viewSettings() {
     <div class="card"><h3>👤 Account</h3>
       <div class="row">${avatar(currentAcc, 44)}<div><b>${esc(currentAcc.display)}</b><div class="muted small">@${esc(currentAcc.username)} · joined ${new Date(currentAcc.created).toLocaleDateString(undefined, {day: 'numeric', month: 'short', year: 'numeric'})}</div></div></div>
       <div class="row" style="margin-top:12px"><button class="btn ghost" onclick="logout()">Log out</button><button class="btn ghost" onclick="changePwModal()">Change password</button><button class="btn ghost" onclick="renameModal()">Change name</button>
-        <label class="btn ghost">📷 Change photo<input type="file" accept="image/*" style="display:none" onchange="changePhoto(this.files[0])"></label></div>
+        <button class="btn ghost" onclick="openCamera('change')">📸 Take new photo</button>
+        <label class="btn ghost">🖼️ Upload photo<input type="file" accept="image/*" style="display:none" onchange="changePhoto(this.files[0])"></label></div>
       <p class="muted small">Accounts are stored on this device. Each person's workouts, diet, XP and rank are kept separate.</p>
       <hr style="border-color:var(--line);margin:16px 0"><button class="btn danger" onclick="deleteAccount()">Delete my account</button></div>
   </div>`;
@@ -1371,6 +1375,57 @@ async function changePhoto(file) {
     render(); toast('Profile picture updated', 'good');
   } catch (e) { toast(e.message, 'bad'); }
 }
+/* ---------- live camera for profile pictures ---------- */
+let camStream = null, camFacing = 'user', camTarget = 'signup';
+async function openCamera(target) {
+  camTarget = target;
+  if (!navigator.mediaDevices?.getUserMedia) return toast('The camera isn\'t available in this browser. Use "Upload photo" instead.', 'bad', 4000);
+  modal(`<h2>📸 Take your photo</h2>
+    <div class="cam"><video id="camV" autoplay playsinline muted></video><div class="cam-ring"></div></div>
+    <div id="camMsg" class="muted small" style="margin:10px 0">Starting camera… If your browser asks, tap <b>Allow</b>.</div>
+    <div class="row"><button class="btn" id="camShot" onclick="snapPhoto()" disabled>📸 Capture</button>
+      <button class="btn ghost" onclick="flipCamera()">🔄 Switch camera</button><button class="btn ghost" onclick="closeModal()">Cancel</button></div>`);
+  await startCam();
+}
+async function startCam() {
+  stopCamera();
+  const msg = document.getElementById('camMsg'), shot = document.getElementById('camShot');
+  try {
+    camStream = await navigator.mediaDevices.getUserMedia({video: {facingMode: camFacing, width: {ideal: 720}, height: {ideal: 720}}, audio: false});
+    const v = document.getElementById('camV');
+    if (!v) { stopCamera(); return; } // modal was closed while waiting for permission
+    v.srcObject = camStream; v.style.transform = camFacing === 'user' ? 'scaleX(-1)' : '';
+    await v.play().catch(() => {});
+    if (msg) { msg.className = 'muted small'; msg.textContent = 'Center your face in the circle, then tap Capture.'; }
+    if (shot) shot.disabled = false;
+  } catch (e) {
+    if (shot) shot.disabled = true;
+    const text = e.name === 'NotAllowedError' || e.name === 'SecurityError'
+      ? 'Camera access is blocked. Click the 🔒 (or camera) icon at the left of the address bar, set Camera to "Allow", then tap 🔄 Switch camera or reopen this window. On a phone, also check that your browser has camera permission in the phone\'s Settings.'
+      : e.name === 'NotFoundError' || e.name === 'OverconstrainedError' ? 'No camera was found on this device. Use "Upload photo" instead.'
+      : e.name === 'NotReadableError' ? 'Your camera is being used by another app (like Zoom or WhatsApp). Close it and try again.'
+      : 'Couldn\'t start the camera (' + e.name + '). Use "Upload photo" instead.';
+    if (msg) { msg.className = 'warn small'; msg.textContent = text; }
+  }
+}
+function flipCamera() { camFacing = camFacing === 'user' ? 'environment' : 'user'; startCam(); }
+function stopCamera() { if (camStream) { camStream.getTracks().forEach(t => t.stop()); camStream = null; } }
+function snapPhoto() {
+  const v = document.getElementById('camV'); if (!v || !v.videoWidth) return;
+  const size = 192, s = Math.min(v.videoWidth, v.videoHeight), c = document.createElement('canvas'); c.width = c.height = size;
+  const x = c.getContext('2d');
+  if (camFacing === 'user') { x.translate(size, 0); x.scale(-1, 1); } // save the selfie the way it looked on screen
+  x.drawImage(v, (v.videoWidth - s) / 2, (v.videoHeight - s) / 2, s, s, 0, 0, size, size);
+  const url = c.toDataURL('image/jpeg', 0.82);
+  closeModal();
+  if (camTarget === 'signup') {
+    signupPhoto = url; const p = document.getElementById('sPhotoPrev'); if (p) p.innerHTML = `<img src="${url}" alt="">`; authErr('');
+    toast('Looking good! 📸', 'good');
+  } else if (currentAcc) {
+    currentAcc.photo = url; setAccounts(getAccounts().map(a => a.id === currentAcc.id ? currentAcc : a));
+    render(); toast('Profile picture updated', 'good');
+  }
+}
 function avatar(a, size = 32) {
   if (a.photo) return `<img class="av" src="${a.photo}" alt="" style="width:${size}px;height:${size}px;object-fit:cover">`;
   let h = 0; for (const ch of a.username) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
@@ -1401,7 +1456,9 @@ function renderLogin() {
         <div style="text-align:center;margin-top:12px"><label class="photo-pick" title="Add a profile picture">
           <div id="sPhotoPrev">${signupPhoto ? `<img src="${signupPhoto}" alt="">` : '<span style="font-size:30px">📷</span><span class="small">Add photo</span>'}</div>
           <input type="file" accept="image/*" style="display:none" onchange="pickSignupPhoto(this.files[0])"></label>
-          <div class="muted small" style="margin-top:6px">Profile picture <b>(required)</b>. Tap to upload or take a selfie.</div></div>
+          <div class="row" style="justify-content:center;margin-top:8px"><button type="button" class="btn sm" onclick="openCamera('signup')">📸 Use camera</button>
+            <label class="btn sm ghost">🖼️ Upload photo<input type="file" accept="image/*" style="display:none" onchange="pickSignupPhoto(this.files[0])"></label></div>
+          <div class="muted small" style="margin-top:6px">Profile picture <b>(required)</b></div></div>
         ${f('sName', 'Your name', 'maxlength="30" placeholder="What should we call you?"')}
         ${f('sUser', 'Username (your ID)', 'autocapitalize="none" spellcheck="false" autocomplete="username" maxlength="20" placeholder="3–20 letters, numbers or _"')}
         ${f('sPass', 'Password', 'type="password" autocomplete="new-password" placeholder="At least 4 characters"')}
