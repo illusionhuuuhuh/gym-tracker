@@ -1,0 +1,14 @@
+name: Bug report
+description: Something isn't working
+labels: [bug]
+body:
+  - type: textarea
+    attributes: { label: What happened?, description: What did you do, what did you expect, and what happened instead? }
+    validations: { required: true }
+  - type: input
+    attributes: { label: Device & browser, placeholder: "e.g. Android 15, Chrome 140 / Windows 11, Edge" }
+    validations: { required: true }
+  - type: input
+    attributes: { label: App version, description: Shown at the bottom of Settings, placeholder: "e.g. 1.0.0" }
+  - type: markdown
+    attributes: { value: "⚠️ Please don't paste backup files or battle-card links. They contain personal data." }

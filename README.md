@@ -1,19 +1,81 @@
 # IronLog — Gym & Diet Tracker
 
-A web app that tracks gym progress, diet, cardio, daily tasks and a rank/XP system. There's no server and nothing to sign up for. Your data stays in your browser (use **Settings → Export backup** to keep a copy).
+[![CI & Deploy](https://github.com/illusionhuuuhuh/gym-tracker/actions/workflows/ci.yml/badge.svg)](https://github.com/illusionhuuuhuh/gym-tracker/actions/workflows/ci.yml)
+![License: MIT](https://img.shields.io/badge/license-MIT-blue)
 
-**Live app:** https://illusionhuuuhuh.github.io/gym-tracker/ — on a phone, open it and choose **Add to Home screen / Install app**. It also works offline.
+A private, offline-first web app for tracking gym progress, diet and cardio, with ranks, daily tasks and friendly competition.
+
+**Live app:** https://illusionhuuuhuh.github.io/gym-tracker/
+
+On a phone, open the link and choose **Add to Home screen / Install app**. It works offline.
+
+> 🔒 **Private by design.** There is no backend. All data is stored in the browser on the user's own device. A Content-Security-Policy stops the app from contacting any other site. See [PRIVACY.md](PRIVACY.md).
 
 ## Features
-- **🎯 Plan:** enter height, weight, age and activity to get your BMI and daily calories. Choose a goal (fat loss, lean bulk, recomposition, weight gain, maintain) to get calorie, macro and water targets plus a guide for that goal.
-- **🏋️ Workouts:** log sets, reps and weight. A timer runs during the workout and you can add notes. Each lift is compared with last time (top set, estimated 1RM, volume), and personal records 🏆 are detected.
-- **🛠️ Custom workouts:** build your own workouts, with a different weight and reps for each set (pyramids, warm-ups). Includes 6 starter templates and a weekly schedule.
-- **⏱️ Rest timer:** starts after each set, then beeps and vibrates when rest is over.
-- **🧮 Calculators:** a plate calculator (what to load on each side) and a 1RM calculator with a %-of-1RM table.
-- **🏃 Cardio:** 13 activities. It works out pace and calories burned, compares each session with the last one, and shows a weekly chart and personal bests.
-- **🥗 Diet:** calories, protein, carbs, fat and water. Quick-add foods (including Indian staples), save your own, and copy the previous day's food.
-- **📈 Progress:** this week vs last week, strength charts, PRs, body weight, and body measurements (waist, chest, arms…).
-- **🏅 Ranks & achievements:** earn XP from daily tasks, workouts, PRs and cardio, climbing from Rookie to Legend. 20 achievements to unlock.
-- **👤 Accounts:** sign in with your own ID, password and profile picture. Each person has separate progress and rank, and a leaderboard ranks everyone on the device.
-- **⚔️ Compete:** share your battle card link with friends to add each other as rivals. Includes weekly battles (XP, workouts, volume, cardio, PRs), head-to-head comparisons and an overall leaderboard. No server is involved: stats only move when you share a link.
-- **✅ Daily tasks:** 5 new tasks every day. Most tick themselves off from what you log.
+
+| Area | What it does |
+|---|---|
+| 🎯 **Plan** | Works out BMI and daily calories (Mifflin-St Jeor) from age, height and weight. You pick a goal (fat loss, lean bulk, recomposition, weight gain, maintain) and get calorie, macro and water targets plus a guide for that goal. |
+| 🏋️ **Workouts** | Logs sets, reps and weight, with a workout timer and notes. Each lift is compared with last time (top set, estimated 1RM, volume) and PRs 🏆 are detected. Past workouts can be edited. |
+| 🛠️ **Custom workouts** | A builder that allows a different weight and reps on each set. Includes 6 starter templates and a weekly schedule. |
+| ⏱️ **Rest timer** | Starts automatically after a set, with an alert and vibration when rest is over. |
+| 🧮 **Calculators** | Plate loading per side, and a 1RM calculator with a %-of-1RM table. |
+| 🏃 **Cardio** | 13 activities. Calculates pace and calories burned, compares each session with the last one, and shows a weekly chart and personal bests. |
+| 🥗 **Diet** | Tracks calories, macros and water. Quick-add foods (including Indian staples), save custom foods, and copy the previous day's food. |
+| 📈 **Progress** | This week vs last week, strength charts, PRs, body weight and body measurements. |
+| 🏅 **Ranks & achievements** | Earn XP to climb 19 ranks, from Rookie to Legend. 21 achievements to unlock. |
+| ✅ **Daily tasks** | 5 new tasks every day. Most complete themselves from what you log. |
+| 👤 **Accounts** | Several people on one device, each with a profile photo (camera or upload) and separate data. Passwords are salted and hashed. |
+| ⚔️ **Compete** | Swap "battle card" links with friends to see weekly battles, head-to-head comparisons and a leaderboard. No server is involved. |
+
+## Development
+
+The app is plain HTML, CSS and JavaScript with **no build step**. Node.js 20 or newer is only needed for linting and tests.
+
+```bash
+npm install          # dev tools only (ESLint, Playwright)
+npm start            # serve at http://127.0.0.1:4173
+npm run lint         # ESLint
+npm test             # Playwright end-to-end tests (desktop + mobile)
+npm run check        # lint + tests
+```
+
+Locally, the tests use the installed Microsoft Edge. Use `PW_CHANNEL=chrome npm test` for Chrome, or run `npx playwright install chromium` first and then `PW_CHANNEL= npm test`.
+
+### Project structure
+
+```
+index.html            App shell, Content-Security-Policy, script load order
+css/styles.css        All styles
+js/core.js            Storage, data model, schema migrations, shared helpers
+js/gamification.js    Ranks, XP, daily tasks
+js/workout-math.js    1RM, volume, comparisons, diet totals
+js/plan.js            BMI / calorie / macro maths and goal guides
+js/ui.js              Rendering, navigation, dialogs, accessibility, error recovery
+js/home.js … js/settings.js   One file per screen
+js/accounts.js        Accounts, login, profile photos and camera
+js/compete.js         Battle cards, rivals, weekly battles, head-to-head
+js/main.js            Boot
+sw.js                 Service worker (offline support)
+tests/                Playwright tests
+scripts/serve.mjs     Zero-dependency dev server
+```
+
+The scripts are classic `<script>` files that share one global scope and load in the order listed in `index.html`. Views are HTML strings rendered with `render()`. **Any user-provided text must go through `esc()`.**
+
+### Data & storage
+- Each account's data is stored in `localStorage` under `ironlog-v1:<accountId>`, and the account list under `ironlog-accounts`.
+- The data format is versioned (`SCHEMA_VERSION` in `js/core.js`). When the shape changes, bump the version and add a step to `migrate()`.
+- Users can export and import a JSON backup from **Settings**.
+
+## CI/CD
+GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs lint and the full test suite on every push and pull request. A push to `main` is deployed to GitHub Pages **only if all checks pass**. Only the app files are published, not tests or tooling.
+
+## Contributing, security, license
+- [CONTRIBUTING.md](CONTRIBUTING.md)
+- [SECURITY.md](SECURITY.md)
+- [PRIVACY.md](PRIVACY.md)
+- [CHANGELOG.md](CHANGELOG.md)
+- License: [MIT](LICENSE)
+
+*IronLog gives general fitness information, not medical advice.*
