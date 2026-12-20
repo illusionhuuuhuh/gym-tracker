@@ -15,4 +15,5 @@ A web app that tracks gym progress, diet, cardio, daily tasks and a rank/XP syst
 - **📈 Progress:** this week vs last week, strength charts, PRs, body weight, and body measurements (waist, chest, arms…).
 - **🏅 Ranks & achievements:** earn XP from daily tasks, workouts, PRs and cardio, climbing from Rookie to Legend. 20 achievements to unlock.
 - **👤 Accounts:** sign in with your own ID, password and profile picture. Each person has separate progress and rank, and a leaderboard ranks everyone on the device.
+- **⚔️ Compete:** share your battle card link with friends to add each other as rivals. Includes weekly battles (XP, workouts, volume, cardio, PRs), head-to-head comparisons and an overall leaderboard. No server is involved: stats only move when you share a link.
 - **✅ Daily tasks:** 5 new tasks every day. Most tick themselves off from what you log.
