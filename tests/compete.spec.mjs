@@ -37,3 +37,13 @@ test('battle cards from links are validated and sanitized', async ({ page }) => 
   expect(res.garbage).toBeNull();
   expect(res.cleaned).toMatchObject({ id: 'abcd1234', u: 'u', p: null, s: { xp: 0, tw: 5 } });
 });
+
+test('share links made inside the Android/Windows app point to the public website', async ({ page }) => {
+  await page.addInitScript(() => { window.Capacitor = { isNativePlatform: () => true }; });
+  await signUp(page);
+  expect(await page.evaluate(() => IS_NATIVE_APP)).toBe(true);
+  const link = await page.evaluate(() => makeShareLink());
+  expect(link.startsWith('https://illusionhuuuhuh.github.io/gym-tracker/#rival=')).toBe(true);
+  // the offline cache is a website feature; the apps already have their files built in
+  expect(await page.evaluate(() => navigator.serviceWorker.getRegistrations().then(r => r.length))).toBe(0);
+});

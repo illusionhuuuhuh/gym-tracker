@@ -4,6 +4,17 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+## [1.1.0] — 2026-12-21
+### Added
+- **Android app** (Capacitor). It has no internet permission, cloud backup and device transfer are switched off, it uses the camera only for the profile photo, and it has its own launcher icon and splash screen.
+- **Windows app** (Electron) with an installer. It blocks all network access and only allows the camera.
+- Release workflow: a version tag tests, builds and publishes both apps to GitHub Releases with SHA-256 checksums. The Android build is signed with a key kept in GitHub secrets.
+- Desktop smoke test (launch, sign up, network blocked, data kept after restart).
+- `scripts/build-web.mjs`: one build step shared by the website and both apps.
+
+### Fixed
+- Compete share links made inside an app now point to the public website, so friends can open them.
+
 ## [1.0.0] — 2026-12-20
 First production release.
 

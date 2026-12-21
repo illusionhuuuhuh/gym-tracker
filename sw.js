@@ -1,7 +1,7 @@
 // IronLog service worker.
 // Strategy: network-first (always fresh when online), falling back to the cached copy when offline.
 // Bump CACHE when the list of files changes so old caches get cleaned up.
-const CACHE = 'ironlog-1.0.0';
+const CACHE = 'ironlog-1.1.0';
 const ASSETS = [
   './', './index.html', './manifest.webmanifest', './css/styles.css',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png',

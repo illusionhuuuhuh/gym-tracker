@@ -37,7 +37,7 @@ function shrinkPhoto(url, size = 56) {
 }
 async function makeShareLink() {
   const card = {v: 1, id: currentAcc.id, n: currentAcc.display, u: currentAcc.username, p: await shrinkPhoto(currentAcc.photo), s: statsOf(S)};
-  const base = location.protocol.startsWith('http') ? location.origin + location.pathname : APP_URL;
+  const base = location.protocol.startsWith('http') && !IS_NATIVE_APP ? location.origin + location.pathname : APP_URL;
   return base + '#rival=' + b64e(JSON.stringify(card));
 }
 async function shareStats() {

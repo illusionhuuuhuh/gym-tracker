@@ -1,0 +1,108 @@
+name: Build apps & release
+
+# Push a version tag (e.g. `git tag v1.1.0 && git push origin v1.1.0`) to build the
+# Android and Windows apps and publish them on the GitHub Releases page.
+# "Run workflow" by hand builds them without publishing (download from the run's artifacts).
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    name: Lint & test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run lint
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
+
+  android:
+    name: Android app
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - run: npm ci
+      - name: Copy app files into the Android project
+        run: node scripts/build-web.mjs && npx cap sync android
+      - name: Build signed release APK
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          IRONLOG_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          mkdir -p out
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/ironlog.p12"
+            export IRONLOG_KEYSTORE_PATH="$RUNNER_TEMP/ironlog.p12"
+            (cd android && ./gradlew --no-daemon assembleRelease)
+            cp android/app/build/outputs/apk/release/app-release.apk "out/IronLog-$VERSION.apk"
+          else
+            echo "::warning::No signing key secret found - building a test (debug) APK instead. It installs fine, but updates must be uninstalled first."
+            (cd android && ./gradlew --no-daemon assembleDebug)
+            cp android/app/build/outputs/apk/debug/app-debug.apk "out/IronLog-$VERSION-test.apk"
+          fi
+          rm -f "$RUNNER_TEMP/ironlog.p12"
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        with: { name: android-apk, path: out/*.apk, if-no-files-found: error }
+
+  windows:
+    name: Windows app
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            desktop/package-lock.json
+      - name: Install tools
+        run: |
+          npm ci
+          cd desktop && npm ci
+      - name: Build installer
+        working-directory: desktop
+        run: npm run dist
+      - name: Smoke-test the desktop app
+        working-directory: desktop
+        run: node smoke-test.mjs
+      - uses: actions/upload-artifact@v4
+        with: { name: windows-installer, path: desktop/dist/*.exe, if-no-files-found: error }
+
+  release:
+    name: Publish release
+    needs: [android, windows]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: out, merge-multiple: true }
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd out && sha256sum * > SHA256SUMS.txt && cd ..
+          gh release create "$GITHUB_REF_NAME" out/* --title "IronLog $GITHUB_REF_NAME" --notes-file .github/RELEASE_NOTES.md

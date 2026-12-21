@@ -5,11 +5,16 @@
 
 A private, offline-first web app for tracking gym progress, diet and cardio, with ranks, daily tasks and friendly competition.
 
-**Live app:** https://illusionhuuuhuh.github.io/gym-tracker/
+## Get the app
 
-On a phone, open the link and choose **Add to Home screen / Install app**. It works offline.
+| Device | How |
+|---|---|
+| 📱 **Android** | Download `IronLog-x.y.z.apk` from the [latest release](https://github.com/illusionhuuuhuh/gym-tracker/releases/latest) and open it on your phone. |
+| 💻 **Windows** | Download `IronLog-Setup-x.y.z.exe` from the [latest release](https://github.com/illusionhuuuhuh/gym-tracker/releases/latest) and run it. |
+| 🍏 **iPhone / iPad** | Open the web app in Safari → Share → **Add to Home Screen**. |
+| 🌐 **Any browser** | https://illusionhuuuhuh.github.io/gym-tracker/ (installable and works offline). |
 
-> 🔒 **Private by design.** There is no backend. All data is stored in the browser on the user's own device. A Content-Security-Policy stops the app from contacting any other site. See [PRIVACY.md](PRIVACY.md).
+> 🔒 **Private by design.** There is no backend. All data is stored on the user's own device. The website's Content-Security-Policy stops it from contacting any other site. The **Android app has no internet permission** and cloud backup is switched off. The **Windows app blocks all network access**. See [PRIVACY.md](PRIVACY.md).
 
 ## Features
 
@@ -38,7 +43,23 @@ npm start            # serve at http://127.0.0.1:4173
 npm run lint         # ESLint
 npm test             # Playwright end-to-end tests (desktop + mobile)
 npm run check        # lint + tests
+npm run build:web    # copy the app files into www/ (used by the apps and the website)
 ```
+
+### Native apps
+The Android and Windows apps wrap the same app files, so there is one codebase for every platform.
+
+| | Tech | Folder | Build |
+|---|---|---|---|
+| Android | [Capacitor](https://capacitorjs.com) 8 | `android/` | `npm run android:sync`, then open `android/` in Android Studio (needs JDK 21 + Android SDK) |
+| Windows | [Electron](https://www.electronjs.org) | `desktop/` | `cd desktop && npm install && npm run dist` → `desktop/dist/IronLog-Setup-x.y.z.exe` |
+
+You don't need either toolchain on your own machine. **Pushing a version tag builds both apps on GitHub and publishes them as a Release:**
+```bash
+# 1. bump "version" in package.json and desktop/package.json, APP_VERSION in js/core.js, CACHE in sw.js; update CHANGELOG.md
+git tag v1.1.0 && git push origin v1.1.0
+```
+The Android release is signed with a private key stored only in GitHub Actions secrets (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`). If those secrets are missing, the workflow builds a test APK instead.
 
 Locally, the tests use the installed Microsoft Edge. Use `PW_CHANNEL=chrome npm test` for Chrome, or run `npx playwright install chromium` first and then `PW_CHANNEL= npm test`.
 
@@ -56,7 +77,10 @@ js/home.js … js/settings.js   One file per screen
 js/accounts.js        Accounts, login, profile photos and camera
 js/compete.js         Battle cards, rivals, weekly battles, head-to-head
 js/main.js            Boot
-sw.js                 Service worker (offline support)
+sw.js                 Service worker (offline support, website only)
+android/              Android app (Capacitor), no internet permission, no cloud backup
+desktop/              Windows/desktop app (Electron), network blocked, camera-only permission
+scripts/build-web.mjs Copies the app files for the website and the apps
 tests/                Playwright tests
 scripts/serve.mjs     Zero-dependency dev server
 ```
@@ -70,6 +94,7 @@ The scripts are classic `<script>` files that share one global scope and load in
 
 ## CI/CD
 GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs lint and the full test suite on every push and pull request. A push to `main` is deployed to GitHub Pages **only if all checks pass**. Only the app files are published, not tests or tooling.
+A version tag runs [`.github/workflows/release.yml`](.github/workflows/release.yml): tests → Android APK + Windows installer (with a desktop smoke test) → GitHub Release with SHA-256 checksums.
 
 ## Contributing, security, license
 - [CONTRIBUTING.md](CONTRIBUTING.md)

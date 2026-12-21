@@ -51,9 +51,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Collect app files (no tests, tooling or docs)
         run: |
-          mkdir _site
-          cp -r index.html manifest.webmanifest sw.js css js icons _site/
-          touch _site/.nojekyll
+          node scripts/build-web.mjs _site
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

@@ -22,6 +22,12 @@ npm start          # http://127.0.0.1:4173
 - **New or renamed files:** add them to `index.html` (in load order) and to `ASSETS` in `sw.js`, then bump `CACHE`.
 - **Keep it build-free:** plain HTML, CSS and JavaScript that runs directly in the browser.
 - **Style:** 2-space indent, single quotes, semicolons. See `.editorconfig` and `eslint.config.mjs`.
+- **Apps:** the Android (`android/`) and Windows (`desktop/`) apps load the same files. Never add the `INTERNET` permission to Android or loosen the network block in `desktop/main.cjs`: data must stay on the device.
+
+## Releasing
+1. Bump the version in `package.json`, `desktop/package.json`, `APP_VERSION` in `js/core.js` and `CACHE` in `sw.js`, and move the **Unreleased** notes in `CHANGELOG.md` under the new version.
+2. Merge to `main`, then `git tag vX.Y.Z && git push origin vX.Y.Z`.
+3. GitHub Actions tests everything, builds the Android APK and the Windows installer, and publishes a Release.
 
 ## Commit messages
 Use a short imperative summary line, e.g. `Add rest-timer vibration toggle`, with details in the body if needed.

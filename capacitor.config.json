@@ -1,0 +1,10 @@
+{
+  "appId": "io.github.illusionhuuuhuh.ironlog",
+  "appName": "IronLog",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": false
+  }
+}

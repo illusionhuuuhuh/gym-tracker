@@ -2,7 +2,7 @@ import js from '@eslint/js';
 import globals from 'globals';
 
 export default [
-  { ignores: ['node_modules/', 'test-results/', 'playwright-report/', '_site/'] },
+  { ignores: ['**/node_modules/', 'desktop/build/', 'test-results/', 'playwright-report/', '_site/', 'www/', 'android/', 'desktop/www/', 'desktop/dist/'] },
   js.configs.recommended,
   {
     // App code: classic browser scripts that share one global scope (see index.html for load order).
@@ -21,10 +21,11 @@ export default [
     }
   },
   { files: ['sw.js'], languageOptions: { sourceType: 'script', globals: { ...globals.serviceworker } } },
-  { files: ['scripts/**', '*.config.*', 'eslint.config.mjs'], languageOptions: { sourceType: 'module', globals: { ...globals.node } } },
+  { files: ['scripts/**', '*.config.{js,mjs,cjs}', 'eslint.config.mjs'], languageOptions: { sourceType: 'module', globals: { ...globals.node } } },
+  { files: ['desktop/**/*.cjs'], languageOptions: { sourceType: 'commonjs', globals: { ...globals.node } } },
   {
     // Tests: code inside page.evaluate() runs in the browser and calls the app's global functions.
-    files: ['tests/**'],
+    files: ['tests/**', 'desktop/smoke-test.mjs'],
     languageOptions: { sourceType: 'module', globals: { ...globals.node, ...globals.browser } },
     rules: { 'no-undef': 'off' }
   }
