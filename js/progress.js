@@ -14,7 +14,7 @@ function viewProgress() {
   const hist = progEx ? exHistory(progEx) : [];
   const first = hist[0], lastH = hist[hist.length - 1];
   const bw = [...S.bodyweight].sort((a, b) => a.date < b.date ? -1 : 1);
-  return `<h2>Progress</h2>${weekCard(false)}
+  return `<h2>Progress</h2>${heatCard()}${muscleCard()}${weekCard(false)}
   <div class="card" style="margin-bottom:14px"><h3>Lift progress</h3>
     ${exs.length ? `<select onchange="progEx=this.value;render()">${exs.map(e => `<option ${same(e.name, progEx) ? 'selected' : ''}>${esc(e.name)}</option>`).join('')}</select>
       ${first && hist.length > 1 ? `<p>Since your first session (${niceDate(first.d)}): <b>${delta(score(lastH.st), score(first.st))}</b> ${scoreUnit(lastH.st)} · best ever <b>${r1(Math.max(...hist.map(h => score(h.st))))}</b> ${scoreUnit(lastH.st)}</p>` : ''}
@@ -32,6 +32,32 @@ function viewProgress() {
       ${bw.length ? `<p>Latest <b>${bw[bw.length - 1].kg} kg</b> ${bw.length > 1 ? `· change since start: ${delta(bw[bw.length - 1].kg, bw[0].kg, ' kg', false)}` : ''}</p>` : ''}
       <canvas id="chBW" style="height:180px"></canvas></div>
   </div>${measCard()}`;
+}
+// 16-week training calendar (columns = weeks, Monday at the top).
+function heatCard() {
+  const lv = activityLevels(), weeks = 16, cells = [], t = today();
+  const start = new Date(weekRange(weeks - 1)[0] + 'T00:00');
+  let active = 0, best = 0, run = 0;
+  for (let i = 0; i < weeks * 7; i++) {
+    const dt = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i), d = dstr(dt), l = lv[d] || 0;
+    if (d > t) { cells.push('<i class="fut"></i>'); continue; }
+    if (l) { active++; run++; best = Math.max(best, run); } else run = 0;
+    const what = ['Rest day', 'Active (cardio or tasks)', 'Workout', 'Workout + cardio', 'Workout with a PR 🏆'][l];
+    cells.push(`<i class="l${l} ${d === t ? 'tdy' : ''}" title="${niceDate(d)}: ${what}"></i>`);
+  }
+  return `<div class="card" style="margin-bottom:14px"><h3>Training calendar <span class="small num" style="text-transform:none;letter-spacing:0">${active} active days · best run ${best}</span></h3>
+    <div class="heat" role="img" aria-label="Training calendar: ${active} active days in the last 16 weeks, longest run ${best} days">${cells.join('')}</div>
+    <div class="row" style="justify-content:space-between;margin-top:8px"><span class="muted small">Last 16 weeks · Mon at top</span>
+      <span class="legend">Less <i style="background:var(--panel2)"></i><i class="l1" style="background:color-mix(in srgb,var(--accent) 30%,transparent)"></i><i style="background:color-mix(in srgb,var(--accent) 55%,transparent)"></i><i style="background:color-mix(in srgb,var(--accent) 80%,transparent)"></i><i style="background:var(--accent2)"></i> PR</span></div></div>`;
+}
+// Sets per muscle group in the last 7 days, against a 10–20 set target zone.
+function muscleCard() {
+  if (!S.workouts.length) return '';
+  const ms = muscleSets(7), MAX = 24;
+  return `<div class="card" style="margin-bottom:14px"><h3>Muscle balance <span class="small" style="text-transform:none;letter-spacing:0">sets · last 7 days</span></h3>
+    ${MUSCLES.map(m => { const v = ms[m], col = v >= 10 && v <= 20 ? 'var(--good)' : v > 20 ? 'var(--accent2)' : v > 0 ? 'var(--accent)' : 'transparent';
+      return `<div class="mus"><span>${m}</span><div class="trk" role="img" aria-label="${m}: ${r1(v)} sets"><div class="zone" style="left:${10 / MAX * 100}%;width:${10 / MAX * 100}%"></div><div class="fill" style="width:${Math.min(100, v / MAX * 100)}%;background:${col}"></div></div><span class="v">${r1(v)}</span></div>`; }).join('')}
+    <p class="muted small" style="margin-bottom:0">Green zone = 10–20 hard sets a week, a good target for growth. Helper muscles count as ½ a set (e.g. triceps on bench press).</p></div>`;
 }
 function afterProgress() {
   if (progEx) { const h = exHistory(progEx); drawChart('chEx', h.map(x => ({d: x.d, v: score(x.st)})), '#ff6b35'); }

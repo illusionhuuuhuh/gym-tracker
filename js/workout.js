@@ -42,6 +42,8 @@ function viewWorkout() {
         <button class="mv" title="Rename exercise" onclick="renameEx(${ei})">✎</button>
         <button class="x" title="Remove exercise" onclick="delEx(${ei})">✕</button></div></div>
       <div class="muted small">${last ? `Last time (${niceDate(last.w.date)}): ${setsText(last.ex)} — beat it!` : 'First time — set a baseline.'}</div>
+      ${(() => { const tip = !D.editId && coachTip(e.name, exHistory(e.name)); if (!tip) return '';
+        return `<div class="coach ${tip.kind === 'deload' ? 'deload' : ''}"><span>🎯 <b>Coach:</b> ${tip.text}</span><button class="btn sm ghost" style="margin-left:auto" onclick="applyCoach(${ei})">Use</button></div>`; })()}
       ${e.sets.map((s, si) => `<div class="set"><span class="n">${si + 1}</span>
         <input type="number" inputmode="decimal" min="0" step="0.5" placeholder="kg" value="${s.weight}" oninput="setVal(${ei},${si},'weight',this.value)"> <span class="muted small">kg ×</span>
         <input type="number" inputmode="numeric" min="0" placeholder="${s.target ? esc(s.target) : 'reps'}" value="${s.reps}" oninput="setVal(${ei},${si},'reps',this.value)" onchange="if(S.restAuto&&!S.draft.editId&&+this.value>0)startRest()"> <span class="muted small">reps</span>
@@ -70,6 +72,13 @@ function addEx() {
   const nm = known || name; const last = lastSession(nm);
   S.draft.exercises.push({name: nm, sets: last ? last.ex.sets.map(s => ({weight: s.weight, reps: '', target: s.reps})) : [{weight: '', reps: ''}]});
   save(); render(); setTimeout(() => document.getElementById('newEx')?.focus(), 0);
+}
+// Fill in the coach's suggestion: working sets get the suggested weight, every set gets the target reps.
+function applyCoach(ei) {
+  const e = S.draft.exercises[ei], tip = coachTip(e.name, exHistory(e.name)); if (!tip) return;
+  const lastTop = lastSession(e.name)?.ex ? exStats(lastSession(e.name).ex).top : 0;
+  e.sets.forEach(s => { if (tip.weight && (s.weight === '' || +s.weight === lastTop || +s.weight === 0)) s.weight = tip.weight; s.target = tip.reps; });
+  save(); render(); toast(`Coach plan loaded: ${tip.weight ? tip.weight + ' kg × ' : ''}${tip.reps} reps`, 'good');
 }
 function addSet(ei) { const sets = S.draft.exercises[ei].sets; const l = sets[sets.length - 1]; sets.push({weight: l ? l.weight : '', reps: l ? l.reps : '', target: l ? l.target : ''}); save(); render(); }
 function delSet(ei, si) { S.draft.exercises[ei].sets.splice(si, 1); save(); render(); }

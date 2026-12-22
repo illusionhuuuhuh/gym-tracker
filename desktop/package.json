@@ -1,7 +1,7 @@
 {
   "name": "ironlog-desktop",
   "productName": "IronLog",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "description": "IronLog gym, diet and cardio tracker. Your data stays on this computer.",
   "author": "illusionhuuuhuh",
@@ -16,12 +16,46 @@
     "appId": "io.github.illusionhuuuhuh.ironlog",
     "productName": "IronLog",
     "copyright": "Copyright (c) 2026 illusionhuuuhuh",
-    "directories": { "output": "dist", "buildResources": "build" },
-    "files": ["main.cjs", "www/**/*", "!www/sw.js"],
-    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }], "icon": "build/icon.ico" },
-    "nsis": { "oneClick": false, "perMachine": false, "allowToChangeInstallationDirectory": true, "deleteAppDataOnUninstall": false, "artifactName": "IronLog-Setup-${version}.exe" },
-    "linux": { "target": ["AppImage"], "category": "Utility", "artifactName": "IronLog-${version}.AppImage" },
-    "mac": { "target": ["dmg"], "category": "public.app-category.healthcare-fitness" }
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.cjs",
+      "www/**/*",
+      "!www/sw.js"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "IronLog-Setup-${version}.exe"
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "Utility",
+      "artifactName": "IronLog-${version}.AppImage"
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "category": "public.app-category.healthcare-fitness"
+    }
   },
   "devDependencies": {
     "electron": "^45.8.2",

@@ -1,6 +1,6 @@
 'use strict';
 /* ================= DATA ================= */
-const APP_VERSION = '1.1.0';
+const APP_VERSION = '1.2.0';
 // true inside the Android app (Capacitor) or the Windows/desktop app (Electron)
 const IS_NATIVE_APP = !!(window.Capacitor?.isNativePlatform?.() || /\bElectron\//.test(navigator.userAgent));
 const SCHEMA_VERSION = 2;                // bump when the saved data shape changes, and add a step to migrate()

@@ -117,14 +117,14 @@ function drawBars(id, pts, goal) {
   const Y = v => pad.t + (1 - v / max) * (H - pad.t - pad.b);
   pts.forEach((p, i) => {
     const cx = slot * i + slot / 2, y = Y(p.v);
-    x.fillStyle = p.v >= goal ? '#3fb950' : p.v > 0 ? '#ff6b35' : '#2b333f';
+    x.fillStyle = p.v >= goal ? cssVar('--good') : p.v > 0 ? cssVar('--accent') : cssVar('--line');
     x.beginPath(); x.roundRect ? x.roundRect(cx - bw / 2, y, bw, Math.max(2, H - pad.b - y), 4) : x.rect(cx - bw / 2, y, bw, Math.max(2, H - pad.b - y)); x.fill();
-    x.fillStyle = '#8b949e'; x.textAlign = 'center';
+    x.fillStyle = cssVar('--muted'); x.textAlign = 'center';
     x.fillText(p.label, cx, H - 6);
-    if (p.v > 0) { x.fillStyle = '#e6edf3'; x.fillText(p.v, cx, y - 4); }
+    if (p.v > 0) { x.fillStyle = cssVar('--text'); x.fillText(p.v, cx, y - 4); }
   });
-  const gy = Y(goal); x.strokeStyle = '#3fb95099'; x.setLineDash([5, 4]); x.beginPath(); x.moveTo(0, gy); x.lineTo(W, gy); x.stroke(); x.setLineDash([]);
-  x.fillStyle = '#3fb950'; x.textAlign = 'left'; x.fillText('goal ' + goal, 2, gy - 4);
+  const gy = Y(goal); x.strokeStyle = cssVar('--good'); x.setLineDash([5, 4]); x.beginPath(); x.moveTo(0, gy); x.lineTo(W, gy); x.stroke(); x.setLineDash([]);
+  x.fillStyle = cssVar('--good'); x.textAlign = 'left'; x.fillText('goal ' + goal, 2, gy - 4);
 }
 function afterCardio() {
   const pts = [...Array(7)].map((_, i) => { const dt = new Date(); dt.setDate(dt.getDate() - 6 + i); return {label: i === 6 ? 'Today' : dt.toLocaleDateString(undefined, {weekday: 'short'}), v: cardioTotals(dstr(dt)).min}; });

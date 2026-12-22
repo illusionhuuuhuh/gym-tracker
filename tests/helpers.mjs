@@ -31,5 +31,11 @@ export async function signUp(page, opts = {}) {
   await page.evaluate(() => { S.restAuto = false; save(); });
 }
 
-export const nav = (page, label) => page.locator('#nav button', { hasText: label }).click();
+/** Go to a screen with the tab bar. On phones, screens beyond the main four live under "More". */
+export async function nav(page, label) {
+  const tab = page.locator('#nav button', { hasText: label });
+  if (await tab.isVisible()) return tab.click();
+  await page.locator('#nav button.more').click();
+  await page.locator('.sheet button', { hasText: label }).click();
+}
 export const closeModal = page => page.evaluate(() => closeModal());

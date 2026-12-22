@@ -4,6 +4,21 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+## [1.2.0] — 2026-12-23
+### Added
+- **New glass design**, inspired by iOS Liquid Glass. Frosted navigation, a floating tab bar, and readable frosted cards with large titles, progress rings, line icons and 44px touch targets.
+- **Light and dark themes**, plus an Automatic option that follows the device. Change it in Settings, the More sheet or the header button.
+- **Phone navigation:** a bottom tab bar with Home, Workout, Diet, Progress and **More**. Wider screens show every tab.
+- **Smart Coach:** suggests next session's weight and reps for each lift, using double progression for 6–12 reps and load steps for heavy sets. After 3 sessions with no new best, it suggests a lighter week. **Use** fills in the plan.
+- **Muscle balance:** weekly sets per muscle group against a 10–20 set target. Home warns about big muscles you skipped this week.
+- **Training calendar:** 16-week activity heatmap with active days, best run and PR days.
+- **Today rings** on Home for calories, protein, water and cardio.
+
+### Changed
+- Notifications and the rest timer float above the tab bar.
+- The background glow is static and content cards use a lighter blur, so the design stays smooth on low-end phones.
+- With "Reduce transparency" on, IronLog uses solid panels. With "Reduce motion" on, it uses no animation.
+
 ## [1.1.0] — 2026-12-21
 ### Added
 - **Android app** (Capacitor). It has no internet permission, cloud backup and device transfer are switched off, it uses the camera only for the profile photo, and it has its own launcher icon and splash screen.

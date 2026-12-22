@@ -2,13 +2,16 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- Security policy: the app may only load its own files and may not send data to any other site.
      This is what guarantees "your data stays on your device". (Inline handlers need 'unsafe-inline'.) -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>IronLog — Gym & Diet Tracker</title>
-<meta name="theme-color" content="#0d1117">
+<meta name="theme-color" content="#06080c">
+<meta name="color-scheme" content="dark light">
+<!-- Apply the saved theme before the page draws, so it never flashes the wrong colours -->
+<script>(function(){try{var t=localStorage.getItem('ironlog-theme')||'system';if(t==='system')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';document.documentElement.dataset.theme=t;}catch(e){document.documentElement.dataset.theme='dark';}})();</script>
 <meta name="description" content="Track workouts, diet, cardio and progress, with ranks, daily tasks and friendly competition. Private: data stays on your device.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="manifest" href="manifest.webmanifest">
@@ -18,13 +21,14 @@
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<header><div class="bar"><div class="logo">IRON<span>LOG</span></div><div id="userChip"></div><nav id="nav" aria-label="Main"></nav></div></header>
+<header><div class="bar"><div class="logo">IRON<span>LOG</span></div><div id="userChip"></div><button id="themeBtn" class="iconbtn" type="button" onclick="cycleTheme()" aria-label="Change theme"></button></div></header>
 <main id="main" tabindex="-1"></main>
+<nav id="nav" aria-label="Main"></nav>
 <div id="restBar" role="timer" aria-live="off"></div>
 <div id="toasts" role="status" aria-live="polite"></div>
 <div id="modalRoot"></div>
 <datalist id="exlist"></datalist>
-<noscript><p style="padding:20px;color:#e6edf3">IronLog needs JavaScript turned on.</p></noscript>
+<noscript><p style="padding:20px">IronLog needs JavaScript turned on.</p></noscript>
 
 <!-- Classic scripts, loaded in order; they share one global scope. main.js boots the app. -->
 <script src="js/core.js"></script>

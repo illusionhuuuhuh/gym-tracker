@@ -20,6 +20,10 @@ A private, offline-first web app for tracking gym progress, diet and cardio, wit
 
 | Area | What it does |
 |---|---|
+| ✨ **Design** | A frosted-glass look inspired by iOS, with light, dark and automatic themes, a floating tab bar and progress rings. Solid panels when Reduce transparency is on. |
+| 🧠 **Smart Coach** | Suggests your next weight and reps for every lift, and a lighter week when you stall. |
+| 💪 **Muscle balance** | Weekly sets per muscle group against a 10–20 set target, with a nudge on Home for skipped muscles. |
+| 🗓️ **Training calendar** | 16-week activity heatmap showing workouts, cardio and PR days. |
 | 🎯 **Plan** | Works out BMI and daily calories (Mifflin-St Jeor) from age, height and weight. You pick a goal (fat loss, lean bulk, recomposition, weight gain, maintain) and get calorie, macro and water targets plus a guide for that goal. |
 | 🏋️ **Workouts** | Logs sets, reps and weight, with a workout timer and notes. Each lift is compared with last time (top set, estimated 1RM, volume) and PRs 🏆 are detected. Past workouts can be edited. |
 | 🛠️ **Custom workouts** | A builder that allows a different weight and reps on each set. Includes 6 starter templates and a weekly schedule. |

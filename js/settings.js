@@ -9,6 +9,8 @@ function viewSettings() {
       <label class="row" style="justify-content:space-between;margin-bottom:8px"><span>Your name</span><input value="${esc(P.name)}" onchange="S.profile.name=this.value.trim();save()" style="width:160px"></label>
       ${f('cal', 'Daily calories (kcal)', 50)}${f('protein', 'Protein (g)')}${f('carbs', 'Carbs (g)')}${f('fat', 'Fat (g)')}${f('water', 'Water (ml)', 250)}${f('cardioGoal', 'Daily cardio goal (min)', 5)}
       <p class="muted small">Tip: use the <a href="#" style="color:var(--blue)" onclick="go('plan');return false">🎯 Plan</a> tab to calculate these from your height, weight and goal. You can still fine-tune them here.</p></div>
+    <div class="card"><h3>🎨 Appearance</h3>${themePicker()}
+      <p class="muted small">Automatic follows your phone or computer's light/dark setting. If you've turned on "Reduce transparency" in your device's accessibility settings, IronLog uses solid panels instead of glass.</p></div>
     <div class="card"><h3>📱 Your data (stored on this device)</h3>
       <div class="tip small">🔒 Your workouts, diet, cardio, measurements, photos and password are saved <b>only on this device</b>, in this browser. Nothing is uploaded to any server. The website link only delivers the app itself.</div>
       <div id="storageInfo" class="small" style="margin:10px 0">Checking storage…</div>
